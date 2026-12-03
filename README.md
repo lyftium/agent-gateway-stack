@@ -1,48 +1,59 @@
-# AI gateway and tool-calling agent
+# An OpenAI-compatible gateway and a bounded tool-calling loop
 
 ![CI](https://github.com/lyftium/agent-gateway-stack/actions/workflows/ci.yml/badge.svg)
 
+**Abstract.** Clients often rebuild API keys, quotas, and failover beside every model service, and a tool-calling loop needs a boundary before a side effect. This repository is two small FastAPI services: an OpenAI-compatible gateway and an agent limited to typed, allowlisted tools. The agent stops on an approval-required call. The approvals endpoint records an accepted intent in an in-memory accept-once ledger. It does not execute a real job, does not resume the run, and has no operator authentication beyond the supplied operator string and the demo deployment boundary. Latency was measured on one Apple M1 Pro against an instant mock, one uvicorn worker per service, 1,500 requests per repetition, median of three repetitions. At concurrency 1 the gateway added 1.65 ms (non-stream; direct p50 1.03 ms, gateway p50 2.67 ms) and 1.54 ms (stream; direct p50 1.55 ms, gateway p50 3.09 ms). These figures are overhead over an instant backend. They are not inference latency, cluster capacity, or tool-calling accuracy of a real model. The recorded cluster check is local Kind with that mock.
+
+**Keywords:** LLM gateway, tool calling, allowlist, quota, failover, approval boundary, latency overhead
+
 [Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Verification boundary](docs/vnv.md)
 
+## Method
 
-**Finding:** Kind-proven gateway + approval stop against a mock LLM — not real-model tool-calling quality.
-Clients often reimplement API keys, quotas, and routing around every model service, while a tool-calling loop needs a boundary before side effects. I built two small FastAPI services to investigate those boundaries: an OpenAI-compatible gateway and an agent restricted to typed, allowlisted tools.
+The gateway identifies tenants by SHA-256 hashes of API keys, enforces per-model allowlists and request token caps, and fails over an ordered upstream list on connection errors and HTTP 5xx. Streaming forwards upstream bytes and parses only the lines needed for first-token timing and the usage block. Token use is charged after the upstream response, so concurrent requests can overdraw a budget. Quotas and the approval ledger are in-memory and per replica. Implemented request paths do not log prompt content. Request ids, metrics, and usage accounting are part of the service.
 
-This is a demonstrator, not an authorization system for real side effects. The agent stops on an approval-required call, and the approvals endpoint records an accepted intent in an in-memory accept-once ledger. It does not execute a real queue job or automatically resume a run, and the endpoint has no separate operator authentication beyond the supplied operator string and the demo service's deployment boundary.
+The agent keeps a closed tool registry, validates typed arguments, applies timeouts, and bounds the model-call loop. Read-only tools cover an ISA atmosphere calculation, unit conversion, and tolerance stack-ups. The only side-effect-shaped tool returns `awaiting_approval`. A later approvals call records one accepted fingerprint; a repeat is a duplicate. Selected tests cover unknown or disallowed calls and this side-effect gate. Those tests are not a security assessment.
 
-I tested the services on local Kind with a mock model. Measurements describe gateway overhead over that instant backend, not real inference performance. [Walkthrough](docs/DEMO.md).
+Local packaging is Compose (`agent → gateway → mock-llm`) and a Kind overlay with a mock model and a development secret. Container settings in the manifests include a non-root user, a read-only root filesystem, dropped capabilities, and `RuntimeDefault` seccomp. Development keys in the Compose and Kind files are public demo fixtures. Further cluster overlays are in the tree and have not been applied to a GPU-backed cluster. The recorded Kind deploy and approval transcript is [`docs/evidence/kind-apply/`](docs/evidence/kind-apply/). Design notes: [docs/design.md](docs/design.md), [docs/agent.md](docs/agent.md), [docs/security-tests.md](docs/security-tests.md).
 
-## Example
+Overhead is measured by [`bench/gateway_overhead.py`](bench/gateway_overhead.py). The mock answers immediately, so the gap between a direct call and a gateway call is gateway cost (authentication, quota, usage accounting, and one extra local HTTP hop), not generation. Gateway and mock are separate single-worker uvicorn processes, without uvloop or httptools. At each concurrency the script sends 1,500 direct requests and 1,500 gateway requests, repeats that pair three times, and reports medians. Client is httpx with keep-alive, on the same machine: Apple M1 Pro (10 cores), Python 3.11.3. Method and raw files: [docs/benchmark.md](docs/benchmark.md), [`results/gateway-overhead.json`](results/gateway-overhead.json), and the previous relay in [`results/gateway-overhead-before-relay-fix.json`](results/gateway-overhead-before-relay-fix.json).
 
-The Compose stack runs `agent → gateway → mock-llm` with development-only keys:
+## Results
 
-```bash
-docker compose up --build
-curl -s localhost:8000/v1/agent/runs -H 'content-type: application/json' \
-  -d '{"task": "Air density at 11000 m in the ISA model?"}'
-# Stop with: docker compose down
-```
+Numbers below are copied from the published benchmark tables. They were not remeasured for this note.
 
-Expected response excerpt:
+| Mode | Concurrency | Direct p50 | Gateway p50 | Added p50 | Gateway req/s | Errors |
+|---|---:|---:|---:|---:|---:|---:|
+| non-stream | 1 | 1.03 ms | 2.67 ms | +1.65 ms | 333 | 0 |
+| non-stream | 8 | 7.40 ms | 13.32 ms | +5.92 ms | 500 | 0 |
+| non-stream | 32 | 59.4 ms | 117.1 ms | +57.7 ms | 201 | 0 |
+| stream | 1 | 1.55 ms | 3.09 ms | +1.54 ms | 299 | 0 |
+| stream | 8 | 7.50 ms | 15.28 ms | +7.78 ms | 401 | 0 |
+| stream | 32 | 72.8 ms | 115.9 ms | +43.1 ms | 157 | 0 |
 
-```json
-{
-  "status": "completed",
-  "answer": "Computed result: {\"result\": {\"altitude_m\": 11000.0, \"temperature_k\": 216.65, \"pressure_pa\": 22632.0, \"density_kg_m3\": 0.36392, \"speed_of_sound_m_s\": 295.07}}",
-  "steps": [{
-    "tool": "isa_atmosphere",
-    "arguments": {"altitude_m": 11000.0},
-    "outcome": "ok",
-    "result": {"density_kg_m3": 0.36392, "speed_of_sound_m_s": 295.07}
-  }]
-}
-```
+An earlier streaming relay parsed each SSE event as JSON and re-serialized it. The current relay forwards upstream bytes. Recorded added p50 and gateway throughput:
 
-Run ids, timings, usage, and other fields vary. The keyword-driven mock returns the computed tool result verbatim; it is a test double, not a language model evaluating tool-calling quality.
+| Concurrency | Added p50, before | Added p50, after | Gateway req/s, before | after |
+|---:|---:|---:|---:|---:|
+| 1 | +1.70 ms | +1.54 ms | 253 | 299 |
+| 8 | +16.1 ms | +7.78 ms | 206 | 401 |
+| 32 | +35.2 ms | +43.1 ms | 176 | 157 |
 
-## Quickstart without containers
+At concurrency 32 the single worker is saturated. The benchmark note records gateway p50 per repeat of 105–127 ms after the relay change and 81–113 ms before, and treats that row as saturation rather than a precise delta. A cProfile at concurrency 1, recorded in the same note, attributes about 0.4 ms to gateway Python. An aiohttp client on the same machine completed the same upstream call in 1.1 ms versus 2.3 ms for httpx. Neither client change nor `uvicorn[standard]` was applied.
 
-Python 3.11+, `make`, and a CPU are sufficient for unit/integration tests:
+A Compose check against the keyword mock, task “Air density at 11000 m in the ISA model?”, completes with tool `isa_atmosphere` and `density_kg_m3` 0.36392 (temperature 216.65 K, pressure 22632.0 Pa, speed of sound 295.07 m/s). The mock returns that computed object verbatim. It is a test double, not a model score. Run ids and timings vary. Kind evidence is summarized in [docs/evidence/README.md](docs/evidence/README.md).
+
+## Limits
+
+- Quotas and the approval ledger are per replica and in memory. There is no shared durable store. Concurrent calls can overdraw a token budget because usage is charged after the upstream response.
+- Approval records an intent. It is not operator authentication, not execution of a real side effect, and not an automatic resume.
+- Overhead is an instant mock on one laptop, with client, gateway, and mock sharing the CPU. Absolute latency and throughput do not transfer to a cluster or a real model. Long generations would make this hop a smaller share of end-to-end time; that case was not measured here.
+- No real-model tool-calling accuracy is reported. Selected injection and refusal tests do not establish a security property beyond the cases they run.
+- Local Kind transcripts and manifest schema checks are not a production deployment. GPU-backed overlays in the tree have not been applied.
+
+## Reproduction
+
+Python 3.11+, `make`, and a CPU are enough for the unit and integration tests. No model download.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
@@ -50,56 +61,22 @@ python -m pip install -e '.[dev]'
 pytest -q
 ```
 
-Expected: tests pass with no model download. Optional `make validate` also requires `kubectl`, `kubeconform`, `kustomize`, `jsonschema`, network access for its small CRD schema downloads, and the prerequisites detailed in [`docs/DEMO.md`](docs/DEMO.md).
+Do not quote a static test count; inspect the run at the current commit. Optional `make validate` needs `kubectl`, `kubeconform`, `kustomize`, `jsonschema`, and network access for small CRD schema downloads, as listed in [`docs/DEMO.md`](docs/DEMO.md). It does not apply to a cluster.
 
-## What I implemented
+Compose, with development-only keys:
 
-### Gateway
+```bash
+docker compose up --build
+curl -s localhost:8000/v1/agent/runs -H 'content-type: application/json' \
+  -d '{"task": "Air density at 11000 m in the ISA model?"}'
+docker compose down
+```
 
-- SHA-256 tenant-key identities, per-model allowlists, and request token caps.
-- In-memory **per-replica** request/token buckets. Token usage is charged after the upstream response, so concurrent requests can overdraw a budget; this is not a globally coordinated limiter.
-- Ordered-upstream failover on connection/5xx errors, streaming byte relay, usage accounting, request ids, metrics, and no prompt-content logging in the implemented paths.
-- Local Kind and container packaging, with committed CI and manifest checks.
+The published overhead file was not re-run for this note. The command that matches the recorded method:
 
-### Agent
-
-- Closed tool registry, typed argument validation, timeouts, and a bounded model-call loop.
-- Read-only calculation tools for ISA atmosphere, unit conversion, and tolerance stack-ups.
-- `awaiting_approval` before the only side-effect-shaped tool, followed by an idempotent demo approval record.
-- Selected bounded prompt-injection tests: unknown/disallowed calls and side-effect gating, not a comprehensive security assessment.
-
-[Architecture/design](docs/design.md) · [Agent loop](docs/agent.md) · [Security-test boundary](docs/security-tests.md)
-
-## Measured gateway overhead
-
-Against an instant mock on one Apple M1 Pro, one uvicorn worker per service, 1,500 requests per repetition and median of three repetitions ([method](docs/benchmark.md)):
-
-| Mode | Concurrency | Direct p50 | Through gateway p50 | Added |
-|---|---:|---:|---:|---:|
-| non-stream | 1 | 1.03 ms | 2.67 ms | +1.65 ms |
-| stream | 1 | 1.55 ms | 3.09 ms | +1.54 ms |
-| stream | 8 | 7.50 ms | 15.28 ms | +7.78 ms |
-
-A byte-forwarding relay improved the recorded concurrency-8 streaming cell versus the previous re-serializing implementation. At concurrency 32 the local single worker was saturated and results were noisy. These measurements cannot be used as real-model inference latency or cluster capacity estimates.
-
-## Design decisions
-
-1. **The service, not the model, controls tool access.** The allowlist, schemas, limits, and approval stop live in application code rather than prompt instructions.
-2. **Approval is explicit but scoped to the demo.** Accept-once semantics are testable without simulating a real queue or claiming independent operator identity.
-3. **Relay bytes, inspect only metadata.** Forwarding the original SSE bytes avoids needless serialization while still allowing usage and timing observations.
-
-## Packaging
-
-`deploy/base/` contains the gateway/agent manifests; `deploy/overlays/kind/` adds the local mock and development secret. Containers use non-root users, read-only root filesystems, dropped capabilities, and `RuntimeDefault` seccomp profiles. Development keys in the Compose/Kind files are public demo fixtures only: do not reuse them for a real service or expose this demo stack to untrusted users.
-
-The additional cluster overlays have not been applied to a GPU-backed cluster. The recorded deployment and approval transcript is under [`docs/evidence/kind-apply/`](docs/evidence/kind-apply/); use [`docs/DEMO.md`](docs/DEMO.md) for runnable local paths rather than treating every overlay command as tested.
-
-## Limitations
-
-- Per-replica, in-memory quotas and approval ledger; no shared durable state.
-- No independent operator authentication on approvals and no real side-effect execution.
-- Mock-backend overhead only; no real-model tool-calling accuracy evaluation.
-- Selected injection/refusal tests do not establish comprehensive security.
-- Local Kind evidence and manifest schema checks are not a production deployment.
+```bash
+python bench/gateway_overhead.py --requests 1500 --concurrency 1,8,32 --repeats 3 \
+  --out results/gateway-overhead.json
+```
 
 [Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Verification boundary](docs/vnv.md) · [MIT license](LICENSE)

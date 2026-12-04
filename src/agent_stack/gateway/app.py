@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import codecs
 import json
+import math
 import os
 import time
 from collections.abc import AsyncIterator
@@ -198,7 +199,11 @@ def create_app(
             metrics.quota_rejections.labels(tenant.name).inc()
             record(tenant, alias, 429, request_id=rid)
             return _error(
-                429, "rate_limit_error", "quota exceeded", rid, **{"retry-after": f"{wait:.0f}"}
+                429,
+                "rate_limit_error",
+                "quota exceeded",
+                rid,
+                **{"retry-after": str(math.ceil(wait))},
             )
 
         if body.get("stream"):

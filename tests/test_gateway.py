@@ -90,6 +90,16 @@ async def test_request_quota_returns_429_then_recovers(mock_app, clock):
     assert (await client.post("/v1/chat/completions", json=CHAT, headers=auth())).status_code == 200
 
 
+async def test_retry_after_never_rounds_down_to_zero(mock_app, clock):
+    # rpm=600 refills one request every 0.1 s: a client told "0" would retry at once.
+    client, _ = gateway_client(make_config(["mock"], rpm=600), mock_app, clock)
+    for _ in range(600):
+        await client.post("/v1/chat/completions", json=CHAT, headers=auth())
+    limited = await client.post("/v1/chat/completions", json=CHAT, headers=auth())
+    assert limited.status_code == 429
+    assert int(limited.headers["retry-after"]) >= 1
+
+
 async def test_token_quota_charges_reported_usage(mock_app, clock):
     client, _ = gateway_client(make_config(["mock"], tpm=6), mock_app, clock)
     first = await client.post("/v1/chat/completions", json=CHAT, headers=auth())

@@ -79,4 +79,12 @@ python bench/gateway_overhead.py --requests 1500 --concurrency 1,8,32 --repeats 
   --out results/gateway-overhead.json
 ```
 
+### TypeScript client (`ts-client/`)
+
+A zero-runtime-dependency TypeScript SDK (`GatewayClient`, `AgentClient`, chunked SSE streaming, bounded 5xx retries, and `runWithApprovalHandler` with Python-parity SHA-256 approval fingerprinting) lives in [`ts-client/`](ts-client/README.md) and runs in CI under Node 22 with `strict`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes`:
+
+```bash
+cd ts-client && npm install && npm run typecheck && npm test
+```
+
 [Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Verification boundary](docs/vnv.md) · [MIT license](LICENSE)

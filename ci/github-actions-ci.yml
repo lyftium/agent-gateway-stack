@@ -25,6 +25,20 @@ jobs:
       - name: Gateway overhead benchmark (smoke, not a measurement)
         run: python bench/gateway_overhead.py --requests 200 --repeats 1 --out /tmp/bench.json
 
+  ts-client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ts-client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+
   manifests:
     runs-on: ubuntu-latest
     steps:

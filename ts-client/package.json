@@ -1,0 +1,28 @@
+{
+  "name": "@lyftium/agent-gateway-client",
+  "version": "0.1.0",
+  "description": "Zero-runtime-dependency TypeScript client SDK for agent-gateway-stack (OpenAI-compatible gateway + human-in-the-loop approval workflow).",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "tsc && node --test dist/test/*.test.js",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "typescript": "5.7.2"
+  },
+  "license": "MIT"
+}

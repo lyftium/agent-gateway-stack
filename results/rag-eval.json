@@ -1,0 +1,46 @@
+{
+  "schema": "agent_gateway_stack.rag_eval.v1",
+  "corpus_passages": 24,
+  "total_queries": 20,
+  "results": [
+    {
+      "mode": "bm25",
+      "answerable_queries": 16,
+      "unanswerable_queries": 4,
+      "recall_at_1": 1.0,
+      "recall_at_3": 1.0,
+      "mrr_at_5": 1.0,
+      "ndcg_at_5": 1.0,
+      "refusal_accuracy": 1.0,
+      "false_citation_rate": 0.0,
+      "latency_p50_us": 203.6,
+      "latency_p95_us": 388.5
+    },
+    {
+      "mode": "tfidf_char_word",
+      "answerable_queries": 16,
+      "unanswerable_queries": 4,
+      "recall_at_1": 1.0,
+      "recall_at_3": 1.0,
+      "mrr_at_5": 1.0,
+      "ndcg_at_5": 1.0,
+      "refusal_accuracy": 1.0,
+      "false_citation_rate": 0.0,
+      "latency_p50_us": 219.8,
+      "latency_p95_us": 1021.5
+    },
+    {
+      "mode": "hybrid_rrf",
+      "answerable_queries": 16,
+      "unanswerable_queries": 4,
+      "recall_at_1": 1.0,
+      "recall_at_3": 1.0,
+      "mrr_at_5": 1.0,
+      "ndcg_at_5": 1.0,
+      "refusal_accuracy": 1.0,
+      "false_citation_rate": 0.0,
+      "latency_p50_us": 215.0,
+      "latency_p95_us": 523.8
+    }
+  ]
+}

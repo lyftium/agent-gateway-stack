@@ -109,6 +109,7 @@ export type AllowedToolName =
   | "isa_atmosphere"
   | "convert_units"
   | "tolerance_stackup"
+  | "search_engineering_docs"
   | "submit_simulation_job";
 
 export type SupportedUnit =

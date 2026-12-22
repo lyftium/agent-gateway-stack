@@ -4,7 +4,7 @@
 
 **Abstract.** Clients often rebuild API keys, quotas, and failover beside every model service, and a tool-calling loop needs a boundary before a side effect. This repository is two small FastAPI services: an OpenAI-compatible gateway and an agent limited to typed, allowlisted tools. The agent stops on an approval-required call. The approvals endpoint records an accepted intent in an in-memory accept-once ledger. It does not execute a real job, does not resume the run, and has no operator authentication beyond the supplied operator string and the demo deployment boundary. Latency was measured on one Apple M1 Pro against an instant mock, one uvicorn worker per service, 1,500 requests per repetition, median of three repetitions. At concurrency 1 the gateway added 1.65 ms (non-stream; direct p50 1.03 ms, gateway p50 2.67 ms) and 1.54 ms (stream; direct p50 1.55 ms, gateway p50 3.09 ms). These figures are overhead over an instant backend. They are not inference latency, cluster capacity, or tool-calling accuracy of a real model. The recorded cluster check is local Kind with that mock.
 
-**Keywords:** LLM gateway, tool calling, allowlist, quota, failover, approval boundary, latency overhead
+**Keywords:** LLM gateway, tool calling, allowlist, quota, failover, approval boundary, retrieval, RAG evaluation, latency overhead
 
 [Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Verification boundary](docs/vnv.md)
 
@@ -12,7 +12,7 @@
 
 The gateway identifies tenants by SHA-256 hashes of API keys, enforces per-model allowlists and request token caps, and fails over an ordered upstream list on connection errors and HTTP 5xx. Streaming forwards upstream bytes and parses only the lines needed for first-token timing and the usage block. Token use is charged after the upstream response, so concurrent requests can overdraw a budget. Quotas and the approval ledger are in-memory and per replica. Implemented request paths do not log prompt content. Request ids, metrics, and usage accounting are part of the service.
 
-The agent keeps a closed tool registry, validates typed arguments, applies timeouts, and bounds the model-call loop. Read-only tools cover an ISA atmosphere calculation, unit conversion, and tolerance stack-ups. The only side-effect-shaped tool returns `awaiting_approval`. A later approvals call records one accepted fingerprint; a repeat is a duplicate. Selected tests cover unknown or disallowed calls and this side-effect gate. Those tests are not a security assessment.
+The agent keeps a closed tool registry, validates typed arguments, applies timeouts, and bounds the model-call loop. Read-only tools cover an ISA atmosphere calculation, unit conversion, tolerance stack-ups, and grounded reference lookup (`search_engineering_docs`, a pure-Python hybrid Okapi BM25 + word/character 3–5-gram TF-IDF retriever fused with Reciprocal Rank Fusion over 24 public engineering and platform passages, with calibrated `insufficient_evidence` abstention). The only side-effect-shaped tool returns `awaiting_approval`. A later approvals call records one accepted fingerprint; a repeat is a duplicate. Selected tests cover unknown or disallowed calls and this side-effect gate. Those tests are not a security assessment.
 
 Local packaging is Compose (`agent → gateway → mock-llm`) and a Kind overlay with a mock model and a development secret. Container settings in the manifests include a non-root user, a read-only root filesystem, dropped capabilities, and `RuntimeDefault` seccomp. Development keys in the Compose and Kind files are public demo fixtures. Further cluster overlays are in the tree and have not been applied to a GPU-backed cluster. The recorded Kind deploy and approval transcript is [`docs/evidence/kind-apply/`](docs/evidence/kind-apply/). Design notes: [docs/design.md](docs/design.md), [docs/agent.md](docs/agent.md), [docs/security-tests.md](docs/security-tests.md).
 
@@ -43,6 +43,14 @@ At concurrency 32 the single worker is saturated. The benchmark note records gat
 
 A Compose check against the keyword mock, task “Air density at 11000 m in the ISA model?”, completes with tool `isa_atmosphere` and `density_kg_m3` 0.36392 (temperature 216.65 K, pressure 22632.0 Pa, speed of sound 295.07 m/s). The mock returns that computed object verbatim. It is a test double, not a model score. Run ids and timings vary. Kind evidence is summarized in [docs/evidence/README.md](docs/evidence/README.md).
 
+Retrieval evaluation for `search_engineering_docs` ([`bench/rag_eval.py`](bench/rag_eval.py), [`results/rag-eval.json`](results/rag-eval.json)) across 24 passages and 20 labeled queries (16 answerable, 4 out-of-scope refusal probes, 25 latency repeats per mode, calibrated floors `min_bm25_score=5.5`, `min_tfidf_cosine=0.25`):
+
+| Retriever | R@1 | R@3 | MRR@5 | nDCG@5 | Refusal acc. | False cite | p50 (µs) | p95 (µs) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `bm25` | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.00 | 203.6 | 388.5 |
+| `tfidf_char_word` | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.00 | 219.8 | 1021.5 |
+| `hybrid_rrf` | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.00 | 215.0 | 523.8 |
+
 ## Limits
 
 - Quotas and the approval ledger are per replica and in memory. There is no shared durable store. Concurrent calls can overdraw a token budget because usage is charged after the upstream response.
@@ -50,6 +58,7 @@ A Compose check against the keyword mock, task “Air density at 11000 m in the 
 - Overhead is an instant mock on one laptop, with client, gateway, and mock sharing the CPU. Absolute latency and throughput do not transfer to a cluster or a real model. Long generations would make this hop a smaller share of end-to-end time; that case was not measured here.
 - No real-model tool-calling accuracy is reported. Selected injection and refusal tests do not establish a security property beyond the cases they run.
 - Local Kind transcripts and manifest schema checks are not a production deployment. GPU-backed overlays in the tree have not been applied.
+- The retrieval evaluation covers 24 self-contained public reference passages and 20 queries using lexical BM25 + char/word TF-IDF rather than neural bi-encoders; it reports retrieval and abstention metrics, not end-to-end LLM answer faithfulness. Abstention thresholds (`min_bm25_score=5.5`, `min_tfidf_cosine=0.25`) were calibrated on the observed score gap after initial defaults (`2.0` / `0.14`) failed to refuse incidental single-word overlaps, so an unseen corpus requires recalibration.
 
 ## Reproduction
 
@@ -77,6 +86,7 @@ The published overhead file was not re-run for this note. The command that match
 ```bash
 python bench/gateway_overhead.py --requests 1500 --concurrency 1,8,32 --repeats 3 \
   --out results/gateway-overhead.json
+python bench/rag_eval.py --repeats 25 --out results/rag-eval.json
 ```
 
 ### TypeScript client (`ts-client/`)

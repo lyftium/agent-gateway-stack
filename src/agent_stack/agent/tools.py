@@ -16,6 +16,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from agent_stack.agent.retrieval import DEFAULT_RETRIEVER
+
 # ISA constants, ICAO Doc 7488 / ISO 2533.
 _G0 = 9.80665
 _R_AIR = 287.05287
@@ -115,6 +117,16 @@ def tolerance_stackup(args: StackupArgs) -> dict[str, float]:
     return {"nominal": round(nominal, 6), "worst_case": round(worst, 6), "rss": round(rss, 6)}
 
 
+class SearchDocsArgs(BaseModel):
+    query: str = Field(min_length=2, max_length=300)
+    top_k: int = Field(default=3, ge=1, le=5)
+
+
+def search_engineering_docs(args: SearchDocsArgs) -> dict[str, Any]:
+    """Hybrid BM25 + word/char TF-IDF search over bounded aerospace & gateway reference notes."""
+    return DEFAULT_RETRIEVER.search(args.query, top_k=args.top_k, mode="hybrid_rrf")
+
+
 class SubmitJobArgs(BaseModel):
     case_name: str = Field(pattern=r"^[a-z0-9-]{1,40}$")
     solver: Literal["cfd", "fea"]
@@ -151,6 +163,7 @@ ALLOWED_TOOL_NAMES: frozenset[str] = frozenset(
         "isa_atmosphere",
         "convert_units",
         "tolerance_stackup",
+        "search_engineering_docs",
         "submit_simulation_job",
     }
 )
@@ -177,6 +190,13 @@ TOOLS: dict[str, Tool] = {
             "1-D tolerance stack-up, worst case and RSS.",
             StackupArgs,
             tolerance_stackup,
+            "1.0",
+        ),
+        Tool(
+            "search_engineering_docs",
+            "Hybrid BM25 + TF-IDF search over aerospace standards and gateway reference notes.",
+            SearchDocsArgs,
+            search_engineering_docs,
             "1.0",
         ),
         Tool(

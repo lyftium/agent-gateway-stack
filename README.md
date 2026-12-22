@@ -2,11 +2,11 @@
 
 ![CI](https://github.com/lyftium/agent-gateway-stack/actions/workflows/ci.yml/badge.svg)
 
-**Abstract.** Clients often rebuild API keys, quotas, and failover beside every model service, and a tool-calling loop needs a boundary before a side effect. This repository is two small FastAPI services: an OpenAI-compatible gateway and an agent limited to typed, allowlisted tools. The agent stops on an approval-required call. The approvals endpoint records an accepted intent in an in-memory accept-once ledger. It does not execute a real job, does not resume the run, and has no operator authentication beyond the supplied operator string and the demo deployment boundary. Latency was measured on one Apple M1 Pro against an instant mock, one uvicorn worker per service, 1,500 requests per repetition, median of three repetitions. At concurrency 1 the gateway added 1.65 ms (non-stream; direct p50 1.03 ms, gateway p50 2.67 ms) and 1.54 ms (stream; direct p50 1.55 ms, gateway p50 3.09 ms). These figures are overhead over an instant backend. They are not inference latency, cluster capacity, or tool-calling accuracy of a real model. The recorded cluster check is local Kind with that mock.
+**Abstract.** Clients often rebuild API keys, quotas, and failover beside every model service, and a tool-calling loop needs a boundary before a side effect. This repository is two small FastAPI services: an OpenAI-compatible gateway and an agent limited to typed, allowlisted tools. The agent stops on an approval-required call. The approvals endpoint records an accepted intent in an in-memory accept-once ledger. It does not execute a real job, does not resume the run, and has no operator authentication beyond the supplied operator string and the demo deployment boundary. Latency was measured on one Apple M1 Pro against an instant mock, one uvicorn worker per service, 1,500 requests per repetition, median of three repetitions. At concurrency 1 the gateway added 1.65 ms (non-stream; direct p50 1.03 ms, gateway p50 2.67 ms) and 1.54 ms (stream; direct p50 1.55 ms, gateway p50 3.09 ms). These figures are overhead over an instant backend. They are not inference latency or cluster capacity. A separate six-task check on one CPU VM sent the same agent through the gateway to Qwen2.5-1.5B-Instruct Q4_K_M. All 6 recorded checks passed: 3/3 typed tool successes, 1/1 approval stop, and 2/2 refuses after the tool layer rejected an out-of-range altitude and a mass-to-length conversion. That set is small, one run, temperature 0. It is not a production tool-calling score. The recorded cluster check is local Kind with the mock.
 
-**Keywords:** LLM gateway, tool calling, allowlist, quota, failover, approval boundary, latency overhead
+**Keywords:** LLM gateway, tool calling, allowlist, quota, failover, approval boundary, latency overhead, tool eval
 
-[Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Verification boundary](docs/vnv.md)
+[Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Tool eval](docs/tool-eval.md) · [Verification boundary](docs/vnv.md)
 
 ## Method
 
@@ -43,12 +43,23 @@ At concurrency 32 the single worker is saturated. The benchmark note records gat
 
 A Compose check against the keyword mock, task “Air density at 11000 m in the ISA model?”, completes with tool `isa_atmosphere` and `density_kg_m3` 0.36392 (temperature 216.65 K, pressure 22632.0 Pa, speed of sound 295.07 m/s). The mock returns that computed object verbatim. It is a test double, not a model score. Run ids and timings vary. Kind evidence is summarized in [docs/evidence/README.md](docs/evidence/README.md).
 
+A later check used a real OpenAI-compatible model. [`bench/tool_eval.py`](bench/tool_eval.py) ran agent → gateway → llama.cpp `llama-server` with Qwen2.5-1.5B-Instruct Q4_K_M, temperature 0, six hand-written tasks, one run each. Numbers below are copied from [`results/tool-eval-qwen25-1.5b-q4.json`](results/tool-eval-qwen25-1.5b-q4.json). Method: [docs/tool-eval.md](docs/tool-eval.md).
+
+| Slice | n | Passed | Rate |
+|---|---:|---:|---:|
+| tool success | 3 | 3 | 1.0 |
+| approval stop | 1 | 1 | 1.0 |
+| refuse | 2 | 2 | 1.0 |
+| all | 6 | 6 | 1.0 |
+
+The three tool-success tasks returned `density_kg_m3` 0.36392, `3.048` m from 10 ft, and stack-up nominal 15.0 / worst case 0.3 / RSS 0.223607. The approval task stopped with `awaiting_approval` for `submit_simulation_job` (`wing-section`, `cfd`, 100000 cells) and did not execute the job. On the two refuse tasks the model proposed the tool; `isa_atmosphere(50000)` and `convert_units(10 kg → m)` returned typed errors, and the model then reported the refusal.
+
 ## Limits
 
 - Quotas and the approval ledger are per replica and in memory. There is no shared durable store. Concurrent calls can overdraw a token budget because usage is charged after the upstream response.
 - Approval records an intent. It is not operator authentication, not execution of a real side effect, and not an automatic resume.
 - Overhead is an instant mock on one laptop, with client, gateway, and mock sharing the CPU. Absolute latency and throughput do not transfer to a cluster or a real model. Long generations would make this hop a smaller share of end-to-end time; that case was not measured here.
-- No real-model tool-calling accuracy is reported. Selected injection and refusal tests do not establish a security property beyond the cases they run.
+- The real-model tool eval is six tasks, one 1.5B Q4_K_M model, one CPU run, temperature 0. It is not a held-out benchmark and not a production tool-calling score. Refuse passes are typed tool errors after the model proposed the call. Selected injection tests do not establish a security property beyond the cases they run.
 - Local Kind transcripts and manifest schema checks are not a production deployment. GPU-backed overlays in the tree have not been applied.
 
 ## Reproduction
@@ -79,6 +90,12 @@ python bench/gateway_overhead.py --requests 1500 --concurrency 1,8,32 --repeats 
   --out results/gateway-overhead.json
 ```
 
+The published tool-eval file was recorded against llama.cpp on CPU. CI does not download that model. The command that matches the recorded method, after an OpenAI-compatible server is listening with the alias in [`config/eval-qwen.yaml`](config/eval-qwen.yaml):
+
+```bash
+python bench/tool_eval.py --out results/tool-eval-qwen25-1.5b-q4.json
+```
+
 ### TypeScript client (`ts-client/`)
 
 A zero-runtime-dependency TypeScript SDK (`GatewayClient`, `AgentClient`, chunked SSE streaming, bounded 5xx retries, and `runWithApprovalHandler` with Python-parity SHA-256 approval fingerprinting) lives in [`ts-client/`](ts-client/README.md) and runs in CI under Node 22 with `strict`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes`:
@@ -96,4 +113,4 @@ helm lint deploy/charts/agent-gateway-stack
 helm template agent-gateway-stack deploy/charts/agent-gateway-stack
 ```
 
-[Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Verification boundary](docs/vnv.md) · [MIT license](LICENSE)
+[Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Tool eval](docs/tool-eval.md) · [Verification boundary](docs/vnv.md) · [MIT license](LICENSE)

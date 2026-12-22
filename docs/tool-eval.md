@@ -57,6 +57,8 @@ model declined to call the tool.
 
 - Six tasks, one model, one run, temperature 0. Not a held-out benchmark and not
   a production tool-calling score.
+- The recording used the four-tool allowlist present at the eval commit. It did
+  not score `search_engineering_docs`.
 - Q4_K_M 1.5B instruct on CPU. Other models, quantizations, or prompts can
   change the rates.
 - Refuse scoring allows a tool call that the schema or unit check rejects.

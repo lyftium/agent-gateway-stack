@@ -1,0 +1,49 @@
+image:
+  repository: ghcr.io/lyftium/agent-gateway-stack
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+gateway:
+  replicas: 2
+  configMapName: gateway-config
+  port: 8080
+  servicePort: 80
+  resources:
+    requests:
+      cpu: 250m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 256Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+agent:
+  replicas: 2
+  model: chat
+  credentialsSecretName: agent-credentials
+  credentialsSecretKey: api-key
+  port: 8080
+  servicePort: 80
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+networkPolicy:
+  enabled: true
+  allowedClientNamespaceLabel:
+    key: ai-gateway/client
+    value: "true"
+
+prometheus:
+  scrape: true

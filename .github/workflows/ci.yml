@@ -52,6 +52,11 @@ jobs:
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
           sudo mv kubeconform /usr/local/bin/
       - run: make validate
+      - name: Lint and schema-validate Helm chart
+        uses: azure/setup-helm@v4
+      - run: |
+          helm lint deploy/charts/agent-gateway-stack
+          helm template agent-gateway-stack deploy/charts/agent-gateway-stack | kubeconform -strict -summary -
 
   image:
     runs-on: ubuntu-latest

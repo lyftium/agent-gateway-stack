@@ -1,0 +1,14 @@
+apiVersion: v2
+name: agent-gateway-stack
+description: Hardened OpenAI-compatible AI gateway and approval-gated MCP tool-calling agent for Kubernetes/GitOps
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - ai-gateway
+  - llm
+  - mcp
+  - gitops
+  - mlops
+sources:
+  - https://github.com/lyftium/agent-gateway-stack

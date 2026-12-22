@@ -87,4 +87,13 @@ A zero-runtime-dependency TypeScript SDK (`GatewayClient`, `AgentClient`, chunke
 cd ts-client && npm install && npm run typecheck && npm test
 ```
 
+### Helm chart & Argo CD GitOps (`deploy/charts/` · `deploy/gitops/`)
+
+A hardened Helm v2 chart (`deploy/charts/agent-gateway-stack/`, with zero-downtime `maxUnavailable: 0` rolling updates, `PodDisruptionBudget`, `HorizontalPodAutoscaler`, default-deny `NetworkPolicy`, non-root + read-only rootfs + `RuntimeDefault` seccomp) and a declarative Argo CD `Application` manifest (`deploy/gitops/argocd-application.yaml`) are linted and schema-checked with `kubeconform` in CI:
+
+```bash
+helm lint deploy/charts/agent-gateway-stack
+helm template agent-gateway-stack deploy/charts/agent-gateway-stack
+```
+
 [Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Verification boundary](docs/vnv.md) · [MIT license](LICENSE)

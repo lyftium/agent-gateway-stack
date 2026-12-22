@@ -80,5 +80,5 @@ version, the concrete model that answered and each tool call it made.
 
 - Persisting run records (they are returned and logged; a store is deployment-specific).
 - Independent operator authentication on the approval endpoint, real queue execution, or resuming a paused run. The demo records an accepted intent; the caller re-submits after review.
-- Evaluation of a real model's tool-calling accuracy. The mock model is a test
-  double: it proves the plumbing, not the model's judgement.
+- A production tool-calling score. The mock model is a test double. The saved
+  real-model check is six tasks on one 1.5B Q4 model ([docs/tool-eval.md](tool-eval.md)).

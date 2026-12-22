@@ -1,0 +1,23 @@
+# Local real-model eval only. Not used by Compose, Kind, or CI.
+# Upstream is llama.cpp llama-server on the same machine.
+# Tenant key hashes match config/local.yaml (dev-agent-key / dev-team-key).
+routes:
+  - alias: chat
+    upstreams:
+      - name: llama-qwen
+        base_url: http://127.0.0.1:8088/v1
+        model: qwen2.5-1.5b-instruct
+        timeout_s: 120
+tenants:
+  - name: agent
+    key_sha256: 768d431c7599a91b58ae5747e08e9aa96dcb4eef45e029c87e3e060e521dcead
+    models: [chat]
+    requests_per_minute: 600
+    tokens_per_minute: 200000
+    max_tokens: 512
+  - name: team
+    key_sha256: 08ac194c207da1055fcbec5369fade23167a8f560b8c9594eb5f682809b8cab3
+    models: [chat]
+    requests_per_minute: 60
+    tokens_per_minute: 50000
+    max_tokens: 1024

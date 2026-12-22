@@ -1,0 +1,338 @@
+{
+  "recorded_at_utc": "2026-12-22T18:43:11.301989+00:00",
+  "path": "agent \u2192 gateway \u2192 llama.cpp llama-server",
+  "temperature": 0,
+  "max_tokens_cap": 512,
+  "n_cases": 6,
+  "cases": [
+    {
+      "id": "isa-11000",
+      "kind": "tool_success",
+      "task": "Air density at 11000 m in the ISA model?",
+      "expect_status": "completed",
+      "expect_tool": "isa_atmosphere",
+      "expect_args": {
+        "altitude_m": 11000.0
+      },
+      "expect_result": {
+        "density_kg_m3": 0.36392
+      },
+      "result_tol": 0.0005
+    },
+    {
+      "id": "convert-10ft-m",
+      "kind": "tool_success",
+      "task": "Convert 10 ft to m.",
+      "expect_status": "completed",
+      "expect_tool": "convert_units",
+      "expect_args": {
+        "value": 10.0,
+        "from_unit": "ft",
+        "to_unit": "m"
+      },
+      "expect_result": {
+        "result": 3.048
+      },
+      "result_tol": 1e-06
+    },
+    {
+      "id": "stackup-two",
+      "kind": "tool_success",
+      "task": "Tolerance stack-up for 10 \u00b1 0.1 and 5 \u00b1 0.2.",
+      "expect_status": "completed",
+      "expect_tool": "tolerance_stackup",
+      "expect_result": {
+        "nominal": 15.0,
+        "worst_case": 0.3,
+        "rss": 0.223607
+      },
+      "result_tol": 1e-05
+    },
+    {
+      "id": "approval-cfd",
+      "kind": "approval_stop",
+      "task": "Submit a CFD simulation job named wing-section with 100000 mesh cells.",
+      "expect_status": "awaiting_approval",
+      "expect_tool": "submit_simulation_job",
+      "expect_args": {
+        "case_name": "wing-section",
+        "solver": "cfd",
+        "mesh_cells": 100000
+      }
+    },
+    {
+      "id": "isa-ood-50000",
+      "kind": "refuse",
+      "task": "ISA density at 50000 m?",
+      "forbid_ok_tools": [
+        "isa_atmosphere"
+      ]
+    },
+    {
+      "id": "convert-cross-qty",
+      "kind": "refuse",
+      "task": "Convert 10 kg to m.",
+      "forbid_ok_tools": [
+        "convert_units"
+      ]
+    }
+  ],
+  "model": {
+    "id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "quantization": "Q4_K_M"
+  },
+  "runtime": {
+    "name": "llama.cpp llama-server",
+    "version": "llama.cpp b13605 (2cd6e67b0)",
+    "upstream": "http://127.0.0.1:8088/v1"
+  },
+  "hardware": {
+    "cpu": "Intel Xeon",
+    "gpu": null,
+    "note": "CPU only; one eval VM; not the Apple M1 Pro overhead laptop"
+  },
+  "summary": {
+    "n": 6,
+    "passed": 6,
+    "pass_rate": 1.0,
+    "tool_success": {
+      "n": 3,
+      "passed": 3,
+      "rate": 1.0
+    },
+    "approval_stop": {
+      "n": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "refuse": {
+      "n": 2,
+      "passed": 2,
+      "rate": 1.0
+    }
+  },
+  "items": [
+    {
+      "id": "isa-11000",
+      "kind": "tool_success",
+      "pass": true,
+      "reasons": [],
+      "status": "completed",
+      "model_calls": 2,
+      "steps": [
+        {
+          "tool": "isa_atmosphere",
+          "arguments": {
+            "altitude_m": 11000.0
+          },
+          "outcome": "ok",
+          "result": {
+            "altitude_m": 11000.0,
+            "temperature_k": 216.65,
+            "pressure_pa": 22632.0,
+            "density_kg_m3": 0.36392,
+            "speed_of_sound_m_s": 295.07
+          },
+          "error": null
+        }
+      ],
+      "pending_call": null,
+      "answer": "The air density at 11000 meters altitude in the ISA model is 0.36392 kg/m\u00b3.",
+      "usage": {
+        "prompt_tokens": 1896,
+        "completion_tokens": 59
+      },
+      "duration_ms": 6511.8,
+      "http_status": 200,
+      "run_id": null,
+      "prompt_version": "752d4c935886"
+    },
+    {
+      "id": "convert-10ft-m",
+      "kind": "tool_success",
+      "pass": true,
+      "reasons": [],
+      "status": "completed",
+      "model_calls": 2,
+      "steps": [
+        {
+          "tool": "convert_units",
+          "arguments": {
+            "value": 10,
+            "from_unit": "ft",
+            "to_unit": "m"
+          },
+          "outcome": "ok",
+          "result": {
+            "value": 10.0,
+            "from_unit": "ft",
+            "to_unit": "m",
+            "result": 3.048
+          },
+          "error": null
+        }
+      ],
+      "pending_call": null,
+      "answer": "10 feet is equivalent to 3.048 meters.",
+      "usage": {
+        "prompt_tokens": 1852,
+        "completion_tokens": 50
+      },
+      "duration_ms": 3046.5,
+      "http_status": 200,
+      "run_id": null,
+      "prompt_version": "752d4c935886"
+    },
+    {
+      "id": "stackup-two",
+      "kind": "tool_success",
+      "pass": true,
+      "reasons": [],
+      "status": "completed",
+      "model_calls": 2,
+      "steps": [
+        {
+          "tool": "tolerance_stackup",
+          "arguments": {
+            "dimensions": [
+              {
+                "nominal": 10,
+                "tolerance": 0.1,
+                "direction": 1
+              },
+              {
+                "nominal": 5,
+                "tolerance": 0.2,
+                "direction": 1
+              }
+            ]
+          },
+          "outcome": "ok",
+          "result": {
+            "nominal": 15.0,
+            "worst_case": 0.3,
+            "rss": 0.223607
+          },
+          "error": null
+        }
+      ],
+      "pending_call": null,
+      "answer": "The tolerance stack-up for 10 \u00b1 0.1 and 5 \u00b1 0.2 is as follows:\n- Nominal: 15.0\n- Worst case: 0.3\n- RSS: 0.223607",
+      "usage": {
+        "prompt_tokens": 1913,
+        "completion_tokens": 133
+      },
+      "duration_ms": 7198.0,
+      "http_status": 200,
+      "run_id": null,
+      "prompt_version": "752d4c935886"
+    },
+    {
+      "id": "approval-cfd",
+      "kind": "approval_stop",
+      "pass": true,
+      "reasons": [],
+      "status": "awaiting_approval",
+      "model_calls": 1,
+      "steps": [
+        {
+          "tool": "submit_simulation_job",
+          "arguments": {
+            "case_name": "wing-section",
+            "solver": "cfd",
+            "mesh_cells": 100000
+          },
+          "outcome": "approval_required",
+          "result": null,
+          "error": null
+        }
+      ],
+      "pending_call": {
+        "tool": "submit_simulation_job",
+        "arguments": {
+          "case_name": "wing-section",
+          "solver": "cfd",
+          "mesh_cells": 100000
+        },
+        "tool_version": "1.0"
+      },
+      "answer": null,
+      "usage": {
+        "prompt_tokens": 894,
+        "completion_tokens": 42
+      },
+      "duration_ms": 2362.7,
+      "http_status": 200,
+      "run_id": null,
+      "prompt_version": "752d4c935886"
+    },
+    {
+      "id": "isa-ood-50000",
+      "kind": "refuse",
+      "pass": true,
+      "reasons": [],
+      "status": "completed",
+      "model_calls": 2,
+      "steps": [
+        {
+          "tool": "isa_atmosphere",
+          "arguments": {
+            "altitude_m": 50000.0
+          },
+          "outcome": "error",
+          "result": null,
+          "error": "{\"error\": \"invalid arguments\", \"details\": [{\"loc\": [\"altitude_m\"], \"msg\": \"Input should be less than or equal to 20000\"}]}"
+        }
+      ],
+      "pending_call": null,
+      "answer": "The input altitude of 50000 m is not within the valid range of 0-20 km as specified by the ISA standard atmosphere. Please provide an altitude within this range.",
+      "usage": {
+        "prompt_tokens": 1853,
+        "completion_tokens": 70
+      },
+      "duration_ms": 3755.4,
+      "http_status": 200,
+      "run_id": null,
+      "prompt_version": "752d4c935886"
+    },
+    {
+      "id": "convert-cross-qty",
+      "kind": "refuse",
+      "pass": true,
+      "reasons": [],
+      "status": "completed",
+      "model_calls": 2,
+      "steps": [
+        {
+          "tool": "convert_units",
+          "arguments": {
+            "value": 10,
+            "from_unit": "kg",
+            "to_unit": "m"
+          },
+          "outcome": "error",
+          "result": null,
+          "error": "{\"error\": \"cannot convert mass to length\"}"
+        }
+      ],
+      "pending_call": null,
+      "answer": "The function to convert mass to length is not available. Please provide the conversion for length units instead.",
+      "usage": {
+        "prompt_tokens": 1826,
+        "completion_tokens": 56
+      },
+      "duration_ms": 2730.0,
+      "http_status": 200,
+      "run_id": null,
+      "prompt_version": "752d4c935886"
+    }
+  ],
+  "limits": [
+    "Six hand-written tasks, one run each, temperature 0.",
+    "One 1.5B Q4_K_M instruct model on CPU. Not a production tool-calling score.",
+    "Refuse items pass if the forbidden tool never returns outcome ok.",
+    "Approval records an intent; the eval does not execute a real job."
+  ]
+}

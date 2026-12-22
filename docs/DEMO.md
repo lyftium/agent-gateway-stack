@@ -1,6 +1,6 @@
 # Demo — AI gateway & tool-calling agent
 
-Run the unit/integration suite or a local Compose stack against a mock LLM. This demonstrates plumbing and boundaries, not tool-calling quality with a real model.
+Run the unit/integration suite or a local Compose stack against a mock LLM. The published six-task real-model check is a separate CPU recording in [`docs/tool-eval.md`](tool-eval.md); Compose itself still uses the mock.
 
 ## Prerequisites
 
@@ -68,8 +68,8 @@ With Docker, `kubectl`, and Kind installed, inspect the base/overlay manifests a
 
 ## Limitations
 
-- Mock backend; overhead is not real inference performance.
+- Compose and Kind use a mock backend; overhead is not real inference performance.
 - Per-replica in-memory quotas and approvals can be overdrawn under concurrent requests; token accounting occurs after the upstream response.
 - Approval is a demo queue-intent boundary, not authenticated production authorization.
-- No real-model tool-accuracy result or GPU-backed deployment.
+- The saved real-model tool eval is six tasks on one 1.5B Q4 model. It is not a production tool-calling score. GPU-backed overlays were not applied.
 - Selected prompt-injection tests are not a comprehensive security evaluation.

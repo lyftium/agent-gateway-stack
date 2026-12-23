@@ -13,11 +13,12 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
     CollectorRegistry,
@@ -34,6 +35,20 @@ from agent_stack.agent.tools import TOOLS
 from agent_stack.common import get_logger, git_sha, log_event, request_id
 
 log = get_logger("agent")
+_STATIC = Path(__file__).resolve().parent / "static"
+_UI_FILES = {
+    "index.html": "text/html; charset=utf-8",
+    "review.css": "text/css; charset=utf-8",
+    "review.js": "text/javascript; charset=utf-8",
+}
+
+
+def _ui_file(name: str) -> FileResponse:
+    return FileResponse(
+        _STATIC / name,
+        media_type=_UI_FILES[name],
+        headers={"cache-control": "no-store"},
+    )
 
 
 class RunRequest(BaseModel):
@@ -88,6 +103,18 @@ def create_app(
         registry=registry,
         buckets=(0.01, 0.05, 0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 120),
     )
+
+    @app.get("/")
+    async def review_ui() -> FileResponse:
+        return _ui_file("index.html")
+
+    @app.get("/review.css")
+    async def review_css() -> FileResponse:
+        return _ui_file("review.css")
+
+    @app.get("/review.js")
+    async def review_js() -> FileResponse:
+        return _ui_file("review.js")
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

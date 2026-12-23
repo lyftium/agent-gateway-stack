@@ -1,5 +1,6 @@
 # Local stack: agent -> gateway -> mock model. Only the agent and gateway are published.
 #   docker compose up --build
+#   open http://localhost:8000/
 #   curl -s localhost:8000/v1/agent/runs -H 'content-type: application/json' \
 #     -d '{"task": "Air density at 11000 m in the ISA model?"}'
 x-service: &service

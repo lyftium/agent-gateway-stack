@@ -25,6 +25,10 @@ Expected: auth, quota, failover, allowlist, approval, tool, and selected injecti
 docker compose up --build
 ```
 
+Open `http://localhost:8000/` for the review page. It posts the same
+`/v1/agent/runs` and `/v1/agent/approvals` calls as the curl examples below.
+The page shows the live run record. Compose still uses the keyword mock.
+
 In another shell:
 
 ```bash

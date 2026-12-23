@@ -87,6 +87,11 @@ Compose, with development-only keys:
 
 ```bash
 docker compose up --build
+```
+
+Open `http://localhost:8000/` to review a run in the browser, or use curl:
+
+```bash
 curl -s localhost:8000/v1/agent/runs -H 'content-type: application/json' \
   -d '{"task": "Air density at 11000 m in the ISA model?"}'
 docker compose down

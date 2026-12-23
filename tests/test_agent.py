@@ -54,6 +54,25 @@ def tool_call(name: str, arguments: str) -> dict:
     }
 
 
+async def test_review_ui_is_served_from_the_agent(mock_app):
+    client = stack(mock_app)
+    page = await client.get("/")
+    assert page.status_code == 200
+    assert "text/html" in page.headers["content-type"]
+    assert "Agent run review" in page.text
+    assert "/review.js" in page.text
+    assert "/review.css" in page.text
+    css = await client.get("/review.css")
+    js = await client.get("/review.js")
+    assert css.status_code == 200 and "text/css" in css.headers["content-type"]
+    assert js.status_code == 200 and "javascript" in js.headers["content-type"]
+    assert "/v1/agent/runs" in js.text
+    assert "/v1/agent/approvals" in js.text
+    ready = await client.get("/readyz")
+    assert ready.status_code == 200
+    assert "isa_atmosphere" in ready.json()["tools"]
+
+
 async def test_end_to_end_run_through_gateway(mock_app):
     client = stack(mock_app)
     resp = await client.post(

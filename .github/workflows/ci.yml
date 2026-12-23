@@ -75,6 +75,8 @@ jobs:
         run: |
           docker compose up -d
           for i in $(seq 1 30); do curl -fs localhost:8000/readyz && break; sleep 1; done
+          curl -fs localhost:8000/ | grep -q 'Agent run review'
+          curl -fs localhost:8000/review.js | grep -q '/v1/agent/runs'
           curl -fs localhost:8000/v1/agent/runs -H 'content-type: application/json' \
             -d '{"task": "Air density at 11000 m in the ISA model?"}' | tee /tmp/run.json
           python -c "import json; r=json.load(open('/tmp/run.json')); assert r['status']=='completed', r"

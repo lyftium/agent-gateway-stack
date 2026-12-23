@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent run review</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/review.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Agent run review</h1>
+      <p class="lede">
+        This page posts to the agent service already running here. It shows the
+        returned run record. It does not add a model, a score, or a new API.
+      </p>
+      <p id="ready" class="ready" role="status">Checking <code>/readyz</code>…</p>
+    </header>
+
+    <main>
+      <section>
+        <h2>Task</h2>
+        <p class="note">
+          Presets match phrases the local keyword mock can plan. The mock is a
+          test double: a phrase with a number and m or ft is planned as
+          <code>isa_atmosphere</code>. A real model is a separate recorded check
+          in the repository, not this page.
+        </p>
+        <div class="presets" role="group" aria-label="Example tasks">
+          <button type="button" data-task="Air density at 11000 m in the ISA model?">
+            ISA density at 11000 m
+          </button>
+          <button type="button" data-task="Convert 10 psi to bar">Convert 10 psi to bar</button>
+          <button type="button" data-task="Stack 10 ± 0.1 and 5 ± 0.2">
+            Tolerance stack-up
+          </button>
+          <button type="button" data-task="Submit a cfd run with 100000 cells">
+            Approval stop
+          </button>
+          <button type="button" data-task="Air density at 50000 m in the ISA model?">
+            Out-of-range altitude
+          </button>
+        </div>
+        <form id="run-form">
+          <label for="task">Task text</label>
+          <textarea id="task" name="task" rows="4" maxlength="4000" required>Air density at 11000 m in the ISA model?</textarea>
+          <button type="submit" id="run-btn">Run</button>
+        </form>
+      </section>
+
+      <section id="error-panel" hidden>
+        <h2>Request error</h2>
+        <pre id="error-body"></pre>
+      </section>
+
+      <section id="result-panel" hidden>
+        <h2>Run result</h2>
+        <dl class="meta" id="run-meta"></dl>
+        <h3>Answer</h3>
+        <pre id="answer"></pre>
+        <h3>Steps</h3>
+        <div id="steps"></div>
+        <div id="approval-panel" hidden>
+          <h3>Pending call</h3>
+          <p class="note">
+            The loop stopped. Recording an approval stores an accepted intent
+            once. It does not execute a job and does not resume this run.
+          </p>
+          <pre id="pending-call"></pre>
+          <form id="approve-form">
+            <label for="approved-by">Operator string</label>
+            <input
+              id="approved-by"
+              name="approved_by"
+              maxlength="64"
+              required
+              value="reviewer"
+            />
+            <button type="submit" id="approve-btn">Record approval</button>
+          </form>
+          <pre id="approval-result" hidden></pre>
+        </div>
+        <details>
+          <summary>Raw JSON</summary>
+          <pre id="raw-json"></pre>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        Approval is an in-memory accept-once ledger on this replica. Quotas are
+        also in memory. Compose and this local demo path use a keyword mock
+        behind the gateway. Published overhead, the six-task tool eval, and the
+        lexical retrieval figures stay in the repository README with their
+        recorded limits.
+      </p>
+    </footer>
+    <script src="/review.js"></script>
+  </body>
+</html>

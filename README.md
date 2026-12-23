@@ -6,7 +6,7 @@
 
 **Keywords:** LLM gateway, tool calling, allowlist, quota, failover, approval boundary, retrieval, RAG evaluation, latency overhead, tool eval
 
-[Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Tool eval](docs/tool-eval.md) · [Verification boundary](docs/vnv.md)
+[Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Tool eval](docs/tool-eval.md) · [Retrieval eval](docs/rag-eval.md) · [Verification boundary](docs/vnv.md)
 
 ## Method
 
@@ -54,13 +54,24 @@ A later check used a real OpenAI-compatible model. [`bench/tool_eval.py`](bench/
 
 The three tool-success tasks returned `density_kg_m3` 0.36392, `3.048` m from 10 ft, and stack-up nominal 15.0 / worst case 0.3 / RSS 0.223607. The approval task stopped with `awaiting_approval` for `submit_simulation_job` (`wing-section`, `cfd`, 100000 cells) and did not execute the job. On the two refuse tasks the model proposed the tool; `isa_atmosphere(50000)` and `convert_units(10 kg → m)` returned typed errors, and the model then reported the refusal.
 
-Retrieval evaluation for `search_engineering_docs` ([`bench/rag_eval.py`](bench/rag_eval.py), [`results/rag-eval.json`](results/rag-eval.json)) across 24 passages and 20 labeled queries (16 answerable, 4 out-of-scope refusal probes, 25 latency repeats per mode, calibrated floors `min_bm25_score=5.5`, `min_tfidf_cosine=0.25`):
+Lexical retrieval check for `search_engineering_docs` ([`bench/rag_eval.py`](bench/rag_eval.py), [`results/rag-eval.json`](results/rag-eval.json)) across 24 passages and 20 labeled queries (16 answerable, 4 out-of-scope refusal probes, 25 latency repeats per mode, calibrated floors `min_bm25_score=5.5`, `min_tfidf_cosine=0.25`). This set is lexical and tiny. A re-run on the SciFact recording VM reproduced the ranking and refusal figures below. Method: [docs/rag-eval.md](docs/rag-eval.md).
 
 | Retriever | R@1 | R@3 | MRR@5 | nDCG@5 | Refusal acc. | False cite | p50 (µs) | p95 (µs) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `bm25` | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.00 | 203.6 | 388.5 |
 | `tfidf_char_word` | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.00 | 219.8 | 1021.5 |
 | `hybrid_rrf` | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.00 | 215.0 | 523.8 |
+
+A separate public retrieval check used BEIR SciFact test queries against 5,183 scientific abstracts ([`bench/public_rag_eval.py`](bench/public_rag_eval.py), [`results/scifact-rag-eval.json`](results/scifact-rag-eval.json)). Pass rule frozen before scoring: [docs/rag-eval.md](docs/rag-eval.md). n=300 queries, 339 positive qrels, top 10, abstention off. Same lexical `HybridRetriever` modes as the product tool, plus a local `all-MiniLM-L6-v2` dense ranker. Recorded 2026-12-22 on a CPU eval VM (Intel Xeon, 4 vCPU, no GPU). Command: `python bench/public_rag_eval.py --download --out results/scifact-rag-eval.json`.
+
+| Retriever | n | R@1 | R@10 | MRR@10 | nDCG@10 |
+|---|---:|---:|---:|---:|---:|
+| `bm25` | 300 | 0.5233 | 0.7645 | 0.6090 | 0.6434 |
+| `tfidf_char_word` | 300 | 0.4933 | 0.8067 | 0.6032 | 0.6464 |
+| `hybrid_rrf` | 300 | 0.5267 | 0.7838 | 0.6202 | 0.6561 |
+| `dense_minilm` | 300 | 0.5033 | 0.7833 | 0.6047 | 0.6451 |
+
+These SciFact figures are ranking metrics on a public claim-retrieval set. They are not the 24-passage product corpus, not LLM answer faithfulness, and not a production RAG score.
 
 ## Limits
 
@@ -69,7 +80,8 @@ Retrieval evaluation for `search_engineering_docs` ([`bench/rag_eval.py`](bench/
 - Overhead is an instant mock on one laptop, with client, gateway, and mock sharing the CPU. Absolute latency and throughput do not transfer to a cluster or a real model. Long generations would make this hop a smaller share of end-to-end time; that case was not measured here.
 - The real-model tool eval is six tasks, one 1.5B Q4_K_M model, one CPU run, temperature 0. It is not a held-out benchmark and not a production tool-calling score. That recording used the four-tool allowlist present at the eval commit and did not score `search_engineering_docs`. Refuse passes are typed tool errors after the model proposed the call. Selected injection tests do not establish a security property beyond the cases they run.
 - Local Kind transcripts and manifest schema checks are not a production deployment. GPU-backed overlays in the tree have not been applied.
-- The retrieval evaluation covers 24 self-contained public reference passages and 20 queries using lexical BM25 + char/word TF-IDF rather than neural bi-encoders; it reports retrieval and abstention metrics, not end-to-end LLM answer faithfulness. Abstention thresholds (`min_bm25_score=5.5`, `min_tfidf_cosine=0.25`) were calibrated on the observed score gap after initial defaults (`2.0` / `0.14`) failed to refuse incidental single-word overlaps, so an unseen corpus requires recalibration.
+- The 24-passage retrieval check is lexical and tiny: 24 self-contained public reference passages and 20 queries using BM25 + char/word TF-IDF. It reports retrieval and abstention metrics, not end-to-end LLM answer faithfulness. Abstention thresholds (`min_bm25_score=5.5`, `min_tfidf_cosine=0.25`) were calibrated on the observed score gap after initial defaults (`2.0` / `0.14`) failed to refuse incidental single-word overlaps, so an unseen corpus requires recalibration.
+- The SciFact check is n=300 public test queries over 5,183 abstracts. It measures ranking, including one local MiniLM dense run. It does not score generated answers, and it does not replace the 24-passage product corpus.
 
 ## Reproduction
 
@@ -98,6 +110,7 @@ The published overhead file was not re-run for this note. The command that match
 python bench/gateway_overhead.py --requests 1500 --concurrency 1,8,32 --repeats 3 \
   --out results/gateway-overhead.json
 python bench/rag_eval.py --repeats 25 --out results/rag-eval.json
+python bench/public_rag_eval.py --download --out results/scifact-rag-eval.json
 ```
 
 The published tool-eval file was recorded against llama.cpp on CPU. CI does not download that model. The command that matches the recorded method, after an OpenAI-compatible server is listening with the alias in [`config/eval-qwen.yaml`](config/eval-qwen.yaml):
@@ -123,4 +136,4 @@ helm lint deploy/charts/agent-gateway-stack
 helm template agent-gateway-stack deploy/charts/agent-gateway-stack
 ```
 
-[Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Tool eval](docs/tool-eval.md) · [Verification boundary](docs/vnv.md) · [MIT license](LICENSE)
+[Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Tool eval](docs/tool-eval.md) · [Retrieval eval](docs/rag-eval.md) · [Verification boundary](docs/vnv.md) · [MIT license](LICENSE)

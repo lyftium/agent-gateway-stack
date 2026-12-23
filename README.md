@@ -1,10 +1,18 @@
-# An OpenAI-compatible gateway and a bounded tool-calling loop
+# Applied AI | A FastAPI gateway and a tool-calling agent
 
-![CI](https://github.com/lyftium/agent-gateway-stack/actions/workflows/ci.yml/badge.svg)
+**What should happen when an AI assistant asks to perform an action?** I built two services to separate model access from tool execution. The gateway handles routing, failover and quotas. The agent validates arguments, bounds the number of calls and stops when an operator must approve a request.
 
-**Abstract.** Clients often rebuild API keys, quotas, and failover beside every model service, and a tool-calling loop needs a boundary before a side effect. This repository is two small FastAPI services: an OpenAI-compatible gateway and an agent limited to typed, allowlisted tools. The agent stops on an approval-required call. The approvals endpoint records an accepted intent in an in-memory accept-once ledger. It does not execute a real job, does not resume the run, and has no operator authentication beyond the supplied operator string and the demo deployment boundary. Latency was measured on one Apple M1 Pro against an instant mock, one uvicorn worker per service, 1,500 requests per repetition, median of three repetitions. At concurrency 1 the gateway added 1.65 ms (non-stream; direct p50 1.03 ms, gateway p50 2.67 ms) and 1.54 ms (stream; direct p50 1.55 ms, gateway p50 3.09 ms). These figures are overhead over an instant backend. They are not inference latency or cluster capacity. A separate six-task check on one CPU VM sent the same agent through the gateway to Qwen2.5-1.5B-Instruct Q4_K_M. All 6 recorded checks passed: 3/3 typed tool successes, 1/1 approval stop, and 2/2 refuses after the tool layer rejected an out-of-range altitude and a mass-to-length conversion. That set is small, one run, temperature 0. It is not a production tool-calling score. The recorded cluster check is local Kind with the mock.
+[Run the demo](docs/DEMO.md) · [Inspect the services](src/agent_stack) · [TypeScript client](ts-client) · [Deployment](deploy)
 
-**Keywords:** LLM gateway, tool calling, allowlist, quota, failover, approval boundary, retrieval, RAG evaluation, latency overhead, tool eval
+## Three decisions you can inspect
+
+| Decision | What I measured | Where the evidence stops |
+|---|---|---|
+| Require explicit approval before side effects | [Six recorded Qwen tool cases](docs/evidence/tool-eval-2026-12-22.md) passed, including three successful calls, one approval stop and two rejected arguments. | One CPU run. The tool layer rejected the invalid calls. Approval records an intent in memory. It cannot execute a job. |
+| Choose a retriever by the downstream task | [On 300 SciFact queries](results/scifact-rag-eval.json), hybrid fusion had the best nDCG@10 (0.6561). Character and word TF-IDF retrieved more relevant passages at ten (recall 0.8067 versus 0.7838). | Ranking and recall measure retrieval. Generated answers need a separate evaluation. |
+| Isolate gateway overhead | [Non-streaming median overhead](docs/benchmark.md) was 1.65 ms at concurrency one on an M1 Pro. | Instant mock, one worker per service, three repetitions of 1,500 requests. Model inference time is excluded. |
+
+Before deploying across replicas I would move quota and approval state to shared storage, authenticate operators and test concurrent reservations.
 
 [Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Tool eval](docs/tool-eval.md) · [Retrieval eval](docs/rag-eval.md) · [Verification boundary](docs/vnv.md)
 

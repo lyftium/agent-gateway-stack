@@ -1,0 +1,53 @@
+{
+  "schema": "agent_gateway_stack.scifact_rag_eval.v1",
+  "dataset": "BEIR SciFact",
+  "split": "test",
+  "corpus_passages": 5183,
+  "n_queries": 300,
+  "qrel_pairs": 339,
+  "top_k": 10,
+  "allow_abstention": false,
+  "zip_sha256": "536e14446a0ba56ed1398ab1055f39fe852686ecad24a6306c80c490fa8e0165",
+  "pass_rule": "docs/rag-eval.md",
+  "lexical": [
+    {
+      "retriever": "bm25",
+      "n_queries": 300,
+      "recall_at_1": 0.5233,
+      "recall_at_10": 0.7645,
+      "mrr_at_10": 0.609,
+      "ndcg_at_10": 0.6434,
+      "latency_p50_ms": 151.47
+    },
+    {
+      "retriever": "tfidf_char_word",
+      "n_queries": 300,
+      "recall_at_1": 0.4933,
+      "recall_at_10": 0.8067,
+      "mrr_at_10": 0.6032,
+      "ndcg_at_10": 0.6464,
+      "latency_p50_ms": 149.68
+    },
+    {
+      "retriever": "hybrid_rrf",
+      "n_queries": 300,
+      "recall_at_1": 0.5267,
+      "recall_at_10": 0.7838,
+      "mrr_at_10": 0.6202,
+      "ndcg_at_10": 0.6561,
+      "latency_p50_ms": 152.66
+    }
+  ],
+  "dense": {
+    "ran": true,
+    "model": "sentence-transformers/all-MiniLM-L6-v2",
+    "reason": null,
+    "retriever": "dense_minilm",
+    "n_queries": 300,
+    "recall_at_1": 0.5033,
+    "recall_at_10": 0.7833,
+    "mrr_at_10": 0.6047,
+    "ndcg_at_10": 0.6451,
+    "latency_p50_ms": 17.15
+  }
+}

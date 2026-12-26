@@ -6,7 +6,7 @@
 <meta name="mode" content="static">
 <meta name="session-token" content="">
 <title>CAD Repair Assistant</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jIYXM3EFN4Zg1EXmrThODJ9Cp/gLA/RC5Ood1XRi2Uk='; style-src 'sha256-D3zdRBp/DtAmEnYnoDTDJXAmSBKJoCezujGz1+tJNA8='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DxOiJQLyWReNooK+S6L/djly2SPWHaHkS9NwWNa19gQ='; style-src 'sha256-D3zdRBp/DtAmEnYnoDTDJXAmSBKJoCezujGz1+tJNA8='; base-uri 'none'; form-action 'none'">
 <style>:root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #f3f5f8; }
 * { box-sizing: border-box; }
 body { margin: 0; }
@@ -346,7 +346,7 @@ $("run").addEventListener("click",()=>action(async()=>{
   proposal=mode==="static" ? localRepair(original) : await api("/api/cad/repair",{model:original});
   $("trace").replaceChildren(...proposal.trace.map((t)=>{
     const li=document.createElement("li");
-    li.textContent=t.tool+" "+JSON.stringify(t.arguments)+(t.result.ok?"":" — "+t.result.error);
+    li.textContent=t.tool+" "+JSON.stringify(t.arguments)+(t.result.ok?"":" — "+t.result.error+(t.result.detail?": "+t.result.detail:""));
     return li;
   }));
   $("step").max=String(proposal.trace.length);

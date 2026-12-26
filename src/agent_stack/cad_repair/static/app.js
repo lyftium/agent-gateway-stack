@@ -249,7 +249,7 @@ $("run").addEventListener("click",()=>action(async()=>{
   proposal=mode==="static" ? localRepair(original) : await api("/api/cad/repair",{model:original});
   $("trace").replaceChildren(...proposal.trace.map((t)=>{
     const li=document.createElement("li");
-    li.textContent=t.tool+" "+JSON.stringify(t.arguments)+(t.result.ok?"":" — "+t.result.error);
+    li.textContent=t.tool+" "+JSON.stringify(t.arguments)+(t.result.ok?"":" — "+t.result.error+(t.result.detail?": "+t.result.detail:""));
     return li;
   }));
   $("step").max=String(proposal.trace.length);

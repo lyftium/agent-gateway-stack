@@ -250,6 +250,23 @@ def scripted(messages: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+TOOL_NAMES = ("inspect_model", "verify_model", "set_dimension", "set_hole")
+
+
+def tool_error(code: str, detail: str) -> dict[str, Any]:
+    """Return an actionable error that the agent can use to correct its next call."""
+    return {"ok": False, "error": code, "detail": detail[:400]}
+
+
+def validation_detail(exc: ValidationError) -> str:
+    """Summarize field errors without echoing the submitted values."""
+    parts = []
+    for item in exc.errors()[:4]:
+        loc = ".".join(str(p)[:40] for p in item.get("loc", ())) or "arguments"
+        parts.append(f"{loc}: {item.get('msg', 'invalid value')}")
+    return "; ".join(parts) or "Arguments do not match the tool schema."
+
+
 def run_repair(
     model: dict[str, Any],
     complete: Callable[[list[dict[str, Any]], list[dict[str, Any]]], dict[str, Any]],
@@ -334,10 +351,17 @@ def run_repair(
             }
         )
         for cid, name, args in batch:
+            result: dict[str, Any] | None = None
             try:
-                if name == "inspect_model" and not args:
+                if name not in TOOL_NAMES:
+                    result = tool_error(
+                        "unknown_tool", "Available tools: " + ", ".join(TOOL_NAMES) + "."
+                    )
+                elif name in ("inspect_model", "verify_model") and args:
+                    result = tool_error("unexpected_arguments", f"{name} takes no arguments.")
+                elif name == "inspect_model":
                     data: Any = {"model": copy.deepcopy(draft), "specification": TARGET}
-                elif name == "verify_model" and not args:
+                elif name == "verify_model":
                     data = verify(draft)
                 elif name == "set_dimension":
                     d = Dimension.model_validate(normalize(args))
@@ -354,11 +378,13 @@ def run_repair(
                     candidate["holes"].sort(key=lambda item: item["id"])
                     draft = parse_plate(candidate)
                     data = copy.deepcopy(draft)
-                else:
-                    raise ValueError("unknown tool or invalid arguments")
-                result = {"ok": True, "data": data}
-            except (ValueError, TypeError, OverflowError, ValidationError):
-                result = {"ok": False, "error": "invalid_tool_or_arguments"}
+                if result is None:
+                    result = {"ok": True, "data": data}
+            except ValidationError as exc:
+                # Rejected edits leave the draft unchanged, so the agent can retry.
+                result = tool_error("invalid_arguments", validation_detail(exc))
+            except (ValueError, TypeError, OverflowError):
+                result = tool_error("invalid_arguments", "Arguments do not match the tool schema.")
             trace.append(
                 {"tool": name, "arguments": args, "result": result, "model": copy.deepcopy(draft)}
             )

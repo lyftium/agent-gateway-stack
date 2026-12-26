@@ -40,5 +40,13 @@ approve an incorrect model. A missing hole is reported as insufficient evidence.
 The agent edits a draft. Only a completed proposal that passes verification can be approved,
 and each proposal can be resolved once. Proposals are held in memory.
 
+## Recovering from rejected tool calls
+
+A rejected tool call leaves the draft unchanged and returns an error code with a short reason:
+`unknown_tool` lists the available tools, `unexpected_arguments` names a tool that takes no
+arguments, and `invalid_arguments` names each invalid field and its constraint without repeating
+the submitted value. The agent can use this reason to correct its next call. The browser shows
+the reason in the tool trace.
+
 This demo supports one family of rectangular extruded plates. It does not import STEP files or
 use a general-purpose CAD kernel.

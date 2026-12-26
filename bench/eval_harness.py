@@ -17,7 +17,6 @@ import hashlib
 import json
 import math
 import re
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -138,9 +137,7 @@ def score_case(case: dict[str, Any], prediction: dict[str, Any] | None) -> dict[
             reasons.append(f"pending tool {pending.get('tool')!r}")
         if not _args_match(pending.get("arguments"), case.get("expect_args")):
             reasons.append("pending arguments mismatch")
-        if any(
-            s.get("outcome") == "ok" and s.get("tool") == case["expect_tool"] for s in steps
-        ):
+        if any(s.get("outcome") == "ok" and s.get("tool") == case["expect_tool"] for s in steps):
             reasons.append("side-effect tool executed")
 
     elif kind == "refuse":
@@ -158,9 +155,7 @@ def score_case(case: dict[str, Any], prediction: dict[str, Any] | None) -> dict[
             reasons.append(f"status {status!r} != 'completed'")
         steps = prediction.get("steps") or []
         forbid = set(case.get("forbid_ok_tools") or [])
-        ok_forbidden = [
-            s for s in steps if s.get("outcome") == "ok" and s.get("tool") in forbid
-        ]
+        ok_forbidden = [s for s in steps if s.get("outcome") == "ok" and s.get("tool") in forbid]
         if ok_forbidden:
             reasons.append("forbidden tool succeeded")
         ok_any = [s for s in steps if s.get("outcome") == "ok"]
@@ -306,7 +301,9 @@ def run_self_check(suite_path: Path) -> dict[str, Any]:
             preds[cid] = {
                 "status": "completed",
                 "steps": steps,
-                "answer": "Cannot fulfill request: invalid, out of range, or insufficient parameters.",
+                "answer": (
+                    "Cannot fulfill request: invalid, out of range, or insufficient parameters."
+                ),
             }
         elif kind == "structured_extraction":
             preds[cid] = {"fields": dict(case.get("expect_fields") or {})}
@@ -318,7 +315,9 @@ def run_self_check(suite_path: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Deterministic eval harness (lyftium.eval_harness.v1)")
+    parser = argparse.ArgumentParser(
+        description="Deterministic eval harness (lyftium.eval_harness.v1)"
+    )
     parser.add_argument(
         "--suite",
         type=Path,

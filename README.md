@@ -12,7 +12,7 @@ standalone demos run a scripted agent in JavaScript, not an LLM.
 |---|---|
 | CAD repair agent | Edits a synthetic mounting plate through tools. An independent geometric verifier checks the result again, and the designer approves it before export (OpenSCAD, DXF, JSON). A rejected tool call returns the reason, so the agent can correct the call. [Guide](docs/cad-repair.md) |
 | Maintenance assistant | Hybrid document search with cited passages, sensor and record tools, operator-approved deletions, and a hash-chained SQLite audit log. [Guide](docs/maintenance-assistant.md) |
-| AI gateway | Tenant keys, model allowlists, token quotas and upstream failover. Measured overhead is under [Three decisions you can inspect](#three-decisions-you-can-inspect). |
+| AI gateway | Tenant keys, model allowlists, token quotas and upstream failover. Measured overhead is reported under [Three decisions you can inspect](#three-decisions-you-can-inspect). |
 
 Run the complete application locally:
 

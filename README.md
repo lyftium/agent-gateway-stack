@@ -1,5 +1,12 @@
 # Applied AI | A FastAPI gateway and a tool-calling agent
 
+## Try the CAD repair assistant
+
+Watch an agent correct a mounting plate, inspect the independent verification results, and approve
+the change before exporting it. Open [the standalone browser demo](demos/cad-repair/index.html)
+locally, or follow the [CAD repair guide](docs/cad-repair.md) to run it through the AI gateway.
+The standalone demo uses a scripted agent, not an LLM.
+
 ## Try the interactive maintenance assistant
 
 Ask about equipment sensors, inspect maintenance records, and approve or reject deletions in the

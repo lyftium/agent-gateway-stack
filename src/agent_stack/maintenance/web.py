@@ -118,7 +118,17 @@ def offline_app() -> FastAPI:
     @app.post("/v1/chat/completions")
     async def complete(request: Request) -> dict[str, Any]:
         body = await request.json()
-        return offline_response(body["messages"])
+        messages = body["messages"]
+        from agent_stack.cad_repair.core import SYSTEM as CAD_SYSTEM
+        from agent_stack.cad_repair.core import scripted as cad_scripted
+
+        if (
+            messages
+            and messages[0].get("role") == "system"
+            and messages[0].get("content") == CAD_SYSTEM
+        ):
+            return cad_scripted(messages)
+        return offline_response(messages)
 
     return app
 
@@ -488,6 +498,9 @@ def create_app(
             "metrics": metrics,
         }
 
+    from agent_stack.cad_repair.web import register as register_cad
+
+    register_cad(app, model, browser_key, bool(mistral_model), store, lock)
     return app
 
 

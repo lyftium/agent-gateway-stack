@@ -22,6 +22,7 @@ dev = ["pytest==8.3.4", "anyio==4.12.1", "ruff"]
 [project.scripts]
 agent-stack = "agent_stack.__main__:main"
 maintenance-web = "agent_stack.maintenance.web:main"
+cad-repair-export = "agent_stack.cad_repair.export:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -29,6 +30,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 "agent_stack.agent" = ["static/*"]
 "agent_stack.maintenance" = ["static/*"]
+"agent_stack.cad_repair" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

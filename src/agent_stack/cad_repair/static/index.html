@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mode" content="__MODE__">
+<meta name="session-token" content="__SESSION_TOKEN__">
+<title>CAD Repair Assistant</title>
+__STYLES__
+__SCRIPTS__
+</head>
+<body>
+<header>
+  <div><h1>CAD Repair Assistant</h1><p>Correct a parametric mounting plate, verify its geometry, and review the proposed change.</p></div>
+  <span id="mode" class="badge"></span>
+</header>
+<main>
+  <section class="panel controls">
+    <label>Starting model
+      <select id="scenario"></select>
+    </label>
+    <label>Import a plate model (JSON)
+      <input id="import" type="file" accept=".json,application/json">
+    </label>
+    <button id="run" class="primary">Correct and verify</button>
+    <button id="reset">Reset scenario</button>
+    <a id="back" href="/">Maintenance assistant</a>
+  </section>
+  <p id="notice" role="status"></p>
+  <div class="grid">
+    <section class="panel"><h2>Original model</h2><div id="before"></div><p id="before-status" class="status"></p></section>
+    <section class="panel"><h2>Proposed model</h2><div id="after"></div><p id="after-status" class="status"></p></section>
+  </div>
+  <div class="grid">
+    <section class="panel">
+      <h2>Model parameters</h2>
+      <p class="muted">All dimensions are in millimeters. Edit the original model before running the agent.</p>
+      <div id="editor"></div>
+      <button id="apply-edits">Apply edits and verify</button>
+      <p class="muted">Required plate: 120 × 80 × 8 mm. Four 10 mm holes, centered 20 mm from adjacent edges. Minimum edge and hole clearance: 5 mm.</p>
+    </section>
+    <section class="panel">
+      <h2>Correction steps</h2>
+      <label>Show step <input id="step" type="range" min="0" max="0" value="0" disabled></label>
+      <ol id="trace"></ol>
+    </section>
+  </div>
+  <section class="panel">
+    <h2>Independent verification</h2>
+    <div class="table-wrap"><table><thead><tr><th>Check</th><th>Status</th><th>Measurement</th></tr></thead><tbody id="checks"></tbody></table></div>
+    <div class="actions">
+      <button id="approve" class="primary" disabled>Approve correction</button>
+      <button id="reject" disabled>Reject correction</button>
+      <button id="export-scad" disabled>Export OpenSCAD</button>
+      <button id="export-dxf" disabled>Export DXF</button>
+      <button id="export-json" disabled>Export JSON</button>
+    </div>
+  </section>
+  <p class="muted">Synthetic demonstration of a rectangular extruded plate. The verifier checks the listed dimensions and clearances; it is not a general CAD kernel or a manufacturing certification.</p>
+</main>
+</body>
+</html>

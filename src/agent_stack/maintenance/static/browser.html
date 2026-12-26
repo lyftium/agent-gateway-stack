@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance Assistant</title>
+__STYLES__
+</head>
+<body>
+<header>
+  <div><h1>Maintenance Assistant</h1><p>Inspect equipment, find answers in manuals, and approve changes.</p></div>
+  <span class="badge">Browser demo · scripted assistant, not an LLM</span>
+</header>
+<main>
+  <section class="panel" aria-labelledby="sensors-heading">
+    <h2 id="sensors-heading">Equipment sensors</h2>
+    <div id="sensors" class="sensors"></div>
+  </section>
+  <div class="layout">
+    <section class="panel" aria-labelledby="chat-heading">
+      <h2 id="chat-heading">Conversation</h2>
+      <div class="examples" id="examples"></div>
+      <div id="messages" aria-live="polite"></div>
+      <form id="chat-form">
+        <label for="question">Ask a question</label>
+        <div class="input-row">
+          <input id="question" maxlength="2000" required placeholder="Check sensor S-201, or ask about bearing lubrication">
+          <button class="primary" type="submit">Send</button>
+        </div>
+      </form>
+    </section>
+    <div class="stack">
+      <section class="panel" aria-labelledby="pending-heading">
+        <h2 id="pending-heading">Operator approvals</h2>
+        <div id="pending"></div>
+      </section>
+      <section class="panel" aria-labelledby="records-heading">
+        <h2 id="records-heading">Maintenance records</h2>
+        <div id="records"></div>
+      </section>
+    </div>
+  </div>
+  <div class="layout">
+    <section class="panel" aria-labelledby="docs-heading">
+      <h2 id="docs-heading">Document library</h2>
+      <p class="muted">Add a text or Markdown document and ask a question about it. Documents stay in this browser tab.</p>
+      <div id="documents"></div>
+      <details>
+        <summary>Add a document</summary>
+        <form id="document-form" class="document-form">
+          <label>Title<input id="doc-title" maxlength="120" required></label>
+          <label>Text or Markdown file (optional)<input id="doc-file" type="file" accept=".txt,.md,text/plain,text/markdown"></label>
+          <label>Content<textarea id="doc-content" maxlength="20000" rows="5" required></textarea></label>
+          <button class="primary" type="submit">Add document</button>
+          <p id="doc-status" role="status"></p>
+        </form>
+      </details>
+    </section>
+    <section class="panel" aria-labelledby="audit-heading">
+      <h2 id="audit-heading">Activity log</h2>
+      <ol id="audit" reversed></ol>
+      <div class="examples">
+        <button id="download" type="button">Download session</button>
+        <button id="reset" type="button">Reset demo</button>
+      </div>
+    </section>
+  </div>
+  <p class="muted">Synthetic data. This browser demo uses scripted routing and BM25 keyword search. The full application uses hybrid retrieval and can send requests through the AI gateway to a Mistral model. Reloading or resetting this page clears the session.</p>
+</main>
+</body>
+</html>

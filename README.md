@@ -1,4 +1,31 @@
-# Applied AI | A FastAPI gateway and a tool-calling agent
+# Tool-using AI assistant with human approval, behind an AI gateway
+
+A working LLM assistant for maintenance and CAD engineers. It answers from documents with
+citations, calls typed tools, and stops for a human before any change takes effect. Every model
+request goes through a FastAPI gateway that enforces tenant keys, quotas and failover.
+
+**Try it without installing anything:** open the [CAD repair demo](demos/cad-repair/index.html) or
+the [maintenance assistant demo](demos/maintenance-assistant/index.html) in a browser. Both
+standalone demos run a scripted agent in JavaScript, not an LLM.
+
+| Part | What it does |
+|---|---|
+| CAD repair agent | Edits a synthetic mounting plate through tools. An independent geometric verifier checks the result again, and the designer approves it before export (OpenSCAD, DXF, JSON). A rejected tool call returns the reason, so the agent can correct the call. [Guide](docs/cad-repair.md) |
+| Maintenance assistant | Hybrid document search with cited passages, sensor and record tools, operator-approved deletions, and a hash-chained SQLite audit log. [Guide](docs/maintenance-assistant.md) |
+| AI gateway | Tenant keys, model allowlists, token quotas and upstream failover. Measured overhead is reported under [Three decisions you can inspect](#three-decisions-you-can-inspect). |
+
+Run the complete application locally:
+
+```bash
+pip install -e .
+maintenance-web
+```
+
+Open http://127.0.0.1:8080 for the maintenance assistant and http://127.0.0.1:8080/cad for CAD
+repair. No API key is needed: the offline mode uses a scripted agent. To use a Mistral model, see
+the [maintenance assistant guide](docs/maintenance-assistant.md).
+
+## Design question
 
 **What should happen when an AI assistant asks to perform an action?** I built two services to separate model access from tool execution. The gateway handles routing, failover and quotas. The agent validates arguments, bounds the number of calls and stops when an operator must approve a request.
 

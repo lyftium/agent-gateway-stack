@@ -458,6 +458,7 @@ export class AgentClient extends BaseHttpClient {
 
     const approval = await this.submitApproval(
       {
+        run_id: run.record.run_id,
         tool: pending.tool,
         arguments: args,
         approved_by: decision.approvedBy,

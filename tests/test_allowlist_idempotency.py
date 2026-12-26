@@ -199,3 +199,18 @@ async def test_approvals_rejects_unproposed_job_and_tampered_args(mock_app):
     assert tampered.status_code == 403
     assert tampered.json()["status"] == "rejected"
     await client.aclose()
+
+
+def test_review_ui_and_sources_send_bound_approval():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    js = (root / "src/agent_stack/agent/static/review.js").read_text(encoding="utf-8")
+    html = (root / "src/agent_stack/agent/static/index.html").read_text(encoding="utf-8")
+    client = (root / "ts-client/src/client.ts").read_text(encoding="utf-8")
+    types = (root / "ts-client/src/types.ts").read_text(encoding="utf-8")
+    assert "run_id: pendingRunId" in js
+    assert "authorization: `Bearer ${approvalToken}`" in js
+    assert 'id="approval-token"' in html
+    assert "run_id: run.record.run_id" in client
+    assert "readonly run_id: string;" in types

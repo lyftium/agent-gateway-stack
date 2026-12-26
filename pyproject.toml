@@ -23,6 +23,7 @@ dev = ["pytest==8.3.4", "anyio==4.12.1", "ruff"]
 agent-stack = "agent_stack.__main__:main"
 maintenance-web = "agent_stack.maintenance.web:main"
 cad-repair-export = "agent_stack.cad_repair.export:main"
+maintenance-export = "agent_stack.maintenance.export:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

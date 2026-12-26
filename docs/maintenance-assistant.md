@@ -60,3 +60,17 @@ not a complete rewrite of the database.
 
 The maintenance package incorporates the assistant, synthetic cases, and scoring code from
 `llm-tool-call-eval` (commit `bfc45dc6`).
+
+## Static browser demo
+
+```bash
+maintenance-export --out demos/maintenance-assistant/index.html
+```
+
+Copy the generated HTML file to a static host. It runs without a server or network requests.
+Visitors can inspect synthetic sensors, search manuals, import text documents, and approve or
+reject deletions. The browser demo adds sensor S-202 with no reading to show how missing data is
+displayed. Its data exists only in the current page and resets when the page is reloaded.
+
+This demo uses scripted routing and BM25 keyword search, not an LLM. The full application uses
+hybrid retrieval and supports an optional Mistral model through the AI gateway.

@@ -9,6 +9,12 @@ The standalone demo uses a scripted agent, not an LLM.
 
 ## Try the interactive maintenance assistant
 
+Open the [standalone maintenance demo](demos/maintenance-assistant/index.html) locally to try
+document search with citations, sensor readings, and operator-approved deletions without installing
+anything. This browser demo is scripted and does not use an LLM. See the
+[maintenance assistant guide](docs/maintenance-assistant.md#static-browser-demo) to export it again.
+
+
 Ask about equipment sensors, inspect maintenance records, and approve or reject deletions in the
 browser. Import your own text documents and get answers with links to the retrieved passages.
 Every model request passes through the AI gateway.

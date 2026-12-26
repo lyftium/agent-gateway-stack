@@ -22,6 +22,8 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: ruff check . && ruff format --check .
       - run: pytest
+      - name: Reusable eval harness self-check (CPU, no model)
+        run: python bench/eval_harness.py --self-check --out /tmp/eval-harness-self-check.json
       - name: Gateway overhead benchmark (smoke, not a measurement)
         run: python bench/gateway_overhead.py --requests 200 --repeats 1 --out /tmp/bench.json
 

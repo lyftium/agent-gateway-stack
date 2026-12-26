@@ -16,6 +16,7 @@ const approvalResult = document.getElementById("approval-result");
 const rawJson = document.getElementById("raw-json");
 
 let pendingCall = null;
+let pendingRunId = null;
 
 function pretty(value) {
   return JSON.stringify(value, null, 2);
@@ -84,6 +85,7 @@ function renderRun(body) {
   rawJson.textContent = pretty(body);
 
   pendingCall = body.pending_call || null;
+  pendingRunId = (body.record && body.record.run_id) || body.run_id || null;
   approvalResult.hidden = true;
   approvalResult.textContent = "";
   if (body.status === "awaiting_approval" && pendingCall) {
@@ -158,10 +160,15 @@ approveForm.addEventListener("submit", async (event) => {
   approveBtn.disabled = true;
   try {
     const approvedBy = document.getElementById("approved-by").value;
+    const approvalToken = document.getElementById("approval-token").value;
     const response = await fetch("/v1/agent/approvals", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${approvalToken}`,
+      },
       body: JSON.stringify({
+        run_id: pendingRunId,
         tool: pendingCall.tool,
         arguments: pendingCall.arguments,
         approved_by: approvedBy,

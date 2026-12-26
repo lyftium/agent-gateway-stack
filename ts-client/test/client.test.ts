@@ -400,6 +400,12 @@ describe("AgentClient & approval workflow", () => {
 
       if (req.method === "POST" && req.url === "/v1/agent/approvals") {
         const body = await readJsonBody(req);
+        const runId = String(body["run_id"] ?? "");
+        if (!runId) {
+          res.writeHead(422, { "content-type": "application/json", "x-request-id": rid });
+          res.end(JSON.stringify({ detail: "run_id required", request_id: rid }));
+          return;
+        }
         const tool = String(body["tool"] ?? "");
         const args = (body["arguments"] ?? {}) as Record<string, unknown>;
 
@@ -496,6 +502,7 @@ describe("AgentClient & approval workflow", () => {
     }
 
     const replay = await client.submitApproval({
+      run_id: "run-approval-1",
       tool: "submit_simulation_job",
       arguments: { case_name: "wing-01", solver: "cfd", mesh_cells: 250_000 },
       approved_by: "ops-reviewer",
@@ -507,6 +514,7 @@ describe("AgentClient & approval workflow", () => {
     const client = new AgentClient({ baseUrl });
 
     const rejected = await client.submitApproval({
+      run_id: "run-approval-1",
       tool: "unknown_tool",
       arguments: {},
       approved_by: "ops-reviewer",

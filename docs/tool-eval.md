@@ -78,3 +78,11 @@ python bench/tool_eval.py \
 The default config expects `llama-server` on `127.0.0.1:8088` with alias
 `qwen2.5-1.5b-instruct`. CI does not download the model and does not run this
 eval. Scorer unit tests are in `tests/test_tool_eval.py`.
+
+## Extended suite and reusable harness (`n=52`)
+
+The saved Qwen2.5-1.5B-Instruct artefact above stays frozen on the original `n=6` closed set.
+For larger offline evaluation and reusable structured-extraction verification (`PASS` / `FAIL`
+/ `ABSTAIN`, per-slice `coverage` and `selective_accuracy`, and `suite_sha256` drift detection),
+see [`docs/eval-harness.md`](eval-harness.md), [`bench/eval_harness.py`](../bench/eval_harness.py),
+and the 52-case synthetic suite [`bench/suites/tool_eval_extended.json`](../bench/suites/tool_eval_extended.json).

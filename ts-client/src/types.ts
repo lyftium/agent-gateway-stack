@@ -206,6 +206,7 @@ export interface RunResponse {
 }
 
 export interface ApproveRequest {
+  readonly run_id: string;
   readonly tool: string;
   readonly arguments: Record<string, unknown>;
   readonly approved_by: string;

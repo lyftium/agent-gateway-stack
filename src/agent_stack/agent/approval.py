@@ -1,8 +1,11 @@
-"""Human-approved side effects with idempotency keys.
+"""Human-approved side effects with idempotency keys and pending-run binding.
 
-The agent loop never executes `requires_approval` tools. After a human reviews
-`pending_call`, the caller invokes `execute_approved` once. A second submit with
-the same fingerprint returns `duplicate` instead of re-queuing.
+The agent loop never executes `requires_approval` tools. When a run stops with
+`awaiting_approval`, the agent service registers `(run_id, fingerprint)` in the
+`ApprovalLedger`. After a human reviews `pending_call`, the authenticated
+operator invokes `POST /v1/agent/approvals` with that `run_id`. A second submit
+with the same fingerprint returns `duplicate` instead of re-queuing; an
+unproposed job or tampered arguments are rejected.
 """
 
 from __future__ import annotations
@@ -26,9 +29,18 @@ def approval_fingerprint(tool_name: str, arguments: dict[str, Any], tool_version
 
 @dataclass
 class ApprovalLedger:
-    """In-memory accept-once ledger (swap for Redis/DB in a real deployment)."""
+    """In-memory accept-once ledger with pending-run binding (swap for Redis/DB in prod)."""
 
     _accepted: set[str] = field(default_factory=set)
+    _pending: dict[str, set[str]] = field(default_factory=dict)
+
+    def register_pending(self, run_id: str, key: str) -> None:
+        """Record that `run_id` proposed a side-effect call with fingerprint `key`."""
+        self._pending.setdefault(run_id, set()).add(key)
+
+    def is_pending(self, run_id: str, key: str) -> bool:
+        """Return True iff `(run_id, key)` was proposed by an awaiting_approval run."""
+        return key in self._pending.get(run_id, ())
 
     def seen(self, key: str) -> bool:
         return key in self._accepted
@@ -46,12 +58,15 @@ def execute_approved(
     arguments: dict[str, Any],
     ledger: ApprovalLedger,
     *,
+    run_id: str | None = None,
     tools: dict[str, Tool] | None = None,
 ) -> dict[str, Any]:
     """Run a previously reviewed side-effect tool at most once per fingerprint.
 
     Does **not** call tools that raise on direct invoke; records an accepted
-    queue intent. Unknown / non-approval tools are rejected.
+    queue intent. Unknown / non-approval tools are rejected. When `run_id` is
+    supplied (always required on the HTTP endpoint), the `(run_id, fingerprint)`
+    pair must have been registered by an `awaiting_approval` run.
     """
     registry = tools if tools is not None else TOOLS
     tool = registry.get(tool_name)
@@ -68,6 +83,13 @@ def execute_approved(
         return {"status": "rejected", "error": f"invalid arguments: {exc}"}
 
     key = approval_fingerprint(tool_name, validated, tool.version)
+    if run_id is not None and not ledger.is_pending(run_id, key):
+        return {
+            "status": "rejected",
+            "error": "approval not bound to a pending run",
+            "idempotency_key": key,
+        }
+
     if not ledger.claim(key):
         return {
             "status": "duplicate",

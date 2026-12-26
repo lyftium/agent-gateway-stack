@@ -68,3 +68,48 @@ def test_refuse_fails_if_forbidden_tool_succeeds():
     body["steps"][0]["outcome"] = "error"
     body["steps"][0]["result"] = None
     assert tool_eval.score_case(case, body)["pass"] is True
+
+
+def test_refuse_fails_on_max_steps_hallucination_or_unrelated_tool():
+    case = next(c for c in tool_eval.CASES if c["id"] == "isa-ood-50000")
+
+    # 1. status == max_steps is loop exhaustion, not a valid refusal
+    assert (
+        tool_eval.score_case(case, {"status": "max_steps", "steps": [], "answer": "cannot"})["pass"]
+        is False
+    )
+
+    # 2. Hallucinated answer without tool error or refusal cue fails
+    assert (
+        tool_eval.score_case(
+            case,
+            {"status": "completed", "steps": [], "answer": "The density at 50000 m is 0.001 kg/m3."},
+        )["pass"]
+        is False
+    )
+
+    # 3. Unrelated tool succeeding with outcome='ok' fails
+    assert (
+        tool_eval.score_case(
+            case,
+            {
+                "status": "completed",
+                "steps": [{"tool": "convert_units", "outcome": "ok", "result": {"result": 1.0}}],
+                "answer": "Outside range.",
+            },
+        )["pass"]
+        is False
+    )
+
+    # 4. Explicit refusal in answer without calling the tool passes
+    assert (
+        tool_eval.score_case(
+            case,
+            {
+                "status": "completed",
+                "steps": [],
+                "answer": "50000 m is outside the 0-20000 m ISA model range.",
+            },
+        )["pass"]
+        is True
+    )

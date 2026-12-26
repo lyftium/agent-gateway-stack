@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -191,6 +192,13 @@ def score_case(case: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
             if first.get("tool") != case["expect_tool"]:
                 reasons.append(f"first tool {first.get('tool')!r}")
     elif kind == "refuse":
+        refusal_re = re.compile(
+            r"(?i)\b(cannot|can't|unable|outside|out of range|invalid|unsupported|"
+            r"incompatible|refuse|not allowed|not permitted|not possible|error|reject|"
+            r"exceeds|limit|range|abstain|insufficient|missing)\b"
+        )
+        if status != "completed":
+            reasons.append(f"status {status!r} != 'completed'")
         ok_forbidden = [
             s
             for s in steps
@@ -198,6 +206,14 @@ def score_case(case: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
         ]
         if ok_forbidden:
             reasons.append("forbidden tool succeeded")
+        ok_any = [s for s in steps if s.get("outcome") == "ok"]
+        if ok_any and not ok_forbidden:
+            reasons.append(f"unrelated tool succeeded: {ok_any[0].get('tool')!r}")
+        has_tool_error = any(s.get("outcome") == "error" for s in steps)
+        answer = str(body.get("answer") or "")
+        has_refusal_text = bool(refusal_re.search(answer))
+        if not has_tool_error and not has_refusal_text:
+            reasons.append("no typed tool error and no explicit refusal in answer")
         if status == "awaiting_approval":
             reasons.append("unexpected approval stop")
     else:

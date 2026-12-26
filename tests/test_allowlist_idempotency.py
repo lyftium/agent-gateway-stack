@@ -89,8 +89,7 @@ def test_execute_approved_rejects_non_approval_tools():
     assert out["status"] == "rejected"
 
 
-@pytest.mark.anyio
-async def test_approvals_http_endpoint_is_idempotent(mock_app):
+def _approval_client(mock_app, approval_token: str = "op-secret-token") -> httpx.AsyncClient:
     gateway = create_gateway(
         make_config(["mock"]),
         client=httpx.AsyncClient(transport=HostRouter({"mock": mock_app})),
@@ -100,16 +99,103 @@ async def test_approvals_http_endpoint_is_idempotent(mock_app):
         api_key=AGENT_KEY,
         model="chat",
         client=httpx.AsyncClient(transport=HostRouter({"gateway": gateway})),
+        approval_token=approval_token,
     )
-    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=agent), base_url="http://agent")
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=agent), base_url="http://agent")
+
+
+@pytest.mark.anyio
+async def test_approvals_http_endpoint_is_idempotent(mock_app):
+    client = _approval_client(mock_app)
+    run_resp = await client.post(
+        "/v1/agent/runs", json={"task": "Submit a cfd run with 2000000 cells"}
+    )
+    run_body = run_resp.json()
+    assert run_resp.status_code == 200 and run_body["status"] == "awaiting_approval"
     body = {
-        "tool": "submit_simulation_job",
-        "arguments": {"case_name": "http-idem", "solver": "cfd", "mesh_cells": 100},
+        "run_id": run_body["record"]["run_id"],
+        "tool": run_body["pending_call"]["tool"],
+        "arguments": run_body["pending_call"]["arguments"],
         "approved_by": "operator",
     }
-    r1 = await client.post("/v1/agent/approvals", json=body)
-    r2 = await client.post("/v1/agent/approvals", json=body)
+    headers = {"authorization": "Bearer op-secret-token"}
+    r1 = await client.post("/v1/agent/approvals", json=body, headers=headers)
+    r2 = await client.post("/v1/agent/approvals", json=body, headers=headers)
     assert r1.status_code == 200 and r1.json()["status"] == "accepted"
     assert r2.status_code == 200 and r2.json()["status"] == "duplicate"
     assert r1.json()["idempotency_key"] == r2.json()["idempotency_key"]
+    await client.aclose()
+
+
+@pytest.mark.anyio
+async def test_approvals_requires_operator_bearer_auth(mock_app):
+    client = _approval_client(mock_app)
+    body = {
+        "run_id": "run-unauth",
+        "tool": "submit_simulation_job",
+        "arguments": {"case_name": "never-proposed", "solver": "cfd", "mesh_cells": 100},
+        "approved_by": "operator",
+    }
+    no_auth = await client.post("/v1/agent/approvals", json=body)
+    bad_auth = await client.post(
+        "/v1/agent/approvals", json=body, headers={"authorization": "Bearer wrong-token"}
+    )
+    assert no_auth.status_code == 401 and no_auth.json()["status"] == "rejected"
+    assert bad_auth.status_code == 401 and bad_auth.json()["status"] == "rejected"
+    await client.aclose()
+
+
+@pytest.mark.anyio
+async def test_approvals_rejects_blank_approved_by(mock_app):
+    client = _approval_client(mock_app)
+    body = {
+        "run_id": "run-blank",
+        "tool": "submit_simulation_job",
+        "arguments": {"case_name": "blank-op", "solver": "cfd", "mesh_cells": 100},
+        "approved_by": "   ",
+    }
+    resp = await client.post(
+        "/v1/agent/approvals", json=body, headers={"authorization": "Bearer op-secret-token"}
+    )
+    assert resp.status_code == 422
+    await client.aclose()
+
+
+@pytest.mark.anyio
+async def test_approvals_rejects_unproposed_job_and_tampered_args(mock_app):
+    client = _approval_client(mock_app)
+    headers = {"authorization": "Bearer op-secret-token"}
+
+    # 1. Forged run_id that never proposed any job -> 403
+    unproposed = await client.post(
+        "/v1/agent/approvals",
+        json={
+            "run_id": "forged-run-id",
+            "tool": "submit_simulation_job",
+            "arguments": {"case_name": "never-proposed", "solver": "cfd", "mesh_cells": 100},
+            "approved_by": "operator",
+        },
+        headers=headers,
+    )
+    assert unproposed.status_code == 403
+    assert unproposed.json()["status"] == "rejected"
+
+    # 2. Real pending run_id, but tampered mesh_cells -> 403
+    run_body = (
+        await client.post("/v1/agent/runs", json={"task": "Submit a cfd run with 2000000 cells"})
+    ).json()
+    tampered_args = dict(run_body["pending_call"]["arguments"])
+    tampered_args["mesh_cells"] = 49_000_000
+    tampered = await client.post(
+        "/v1/agent/approvals",
+        json={
+            "run_id": run_body["record"]["run_id"],
+            "tool": run_body["pending_call"]["tool"],
+            "arguments": tampered_args,
+            "approved_by": "operator",
+        },
+        headers=headers,
+    )
+    assert tampered.status_code == 403
+    assert tampered.json()["status"] == "rejected"
     await client.aclose()

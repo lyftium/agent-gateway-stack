@@ -8,6 +8,7 @@ Logs carry counts, tool names and outcomes, not the task text.
 
 from __future__ import annotations
 
+import hmac
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -26,10 +27,10 @@ from prometheus_client import (
     Histogram,
     generate_latest,
 )
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from agent_stack import __version__
-from agent_stack.agent.approval import ApprovalLedger, execute_approved
+from agent_stack.agent.approval import ApprovalLedger, approval_fingerprint, execute_approved
 from agent_stack.agent.loop import PROMPT_VERSION, run_agent
 from agent_stack.agent.tools import TOOLS
 from agent_stack.common import get_logger, git_sha, log_event, request_id
@@ -57,13 +58,22 @@ class RunRequest(BaseModel):
 
 
 class ApproveRequest(BaseModel):
-    """Human-reviewed side-effect call (from awaiting_approval.pending_call)."""
+    """Human-reviewed side-effect call bound to an awaiting_approval run_id."""
 
+    run_id: str = Field(min_length=1, max_length=64, description="awaiting_approval run id")
     tool: str = Field(min_length=1, max_length=64)
     arguments: dict[str, Any]
     approved_by: str = Field(
         min_length=1, max_length=64, description="operator id / email local part"
     )
+
+    @field_validator("run_id", "approved_by")
+    @classmethod
+    def _non_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("must not be blank")
+        return stripped
 
 
 class GatewayError(Exception):
@@ -78,6 +88,7 @@ def create_app(
     model: str,
     client: httpx.AsyncClient | None = None,
     llm_timeout_s: float = 60.0,
+    approval_token: str | None = None,
 ) -> FastAPI:
     http = client or httpx.AsyncClient()
 
@@ -89,6 +100,7 @@ def create_app(
 
     app = FastAPI(title="agent", docs_url=None, redoc_url=None, lifespan=lifespan)
     ledger = ApprovalLedger()
+    expected_approval_token = approval_token if approval_token is not None else api_key
     registry = CollectorRegistry()
     runs = Counter("agent_runs", "Agent runs by final status", ["status"], registry=registry)
     tool_calls = Counter(
@@ -221,24 +233,59 @@ def create_app(
             "model": model,
             "tool_versions": {name: t.version for name, t in TOOLS.items()},
         }
+        if result.status == "awaiting_approval" and result.pending_call:
+            p_tool = TOOLS.get(result.pending_call.get("tool", ""))
+            if p_tool is not None and p_tool.requires_approval:
+                try:
+                    p_args = p_tool.args.model_validate(
+                        result.pending_call.get("arguments") or {}
+                    ).model_dump()
+                    ledger.register_pending(
+                        run_id, approval_fingerprint(p_tool.name, p_args, p_tool.version)
+                    )
+                except Exception:  # noqa: BLE001 — invalid args will never be approvable
+                    pass
         return JSONResponse({**result.to_dict(), "record": record}, headers={"x-request-id": rid})
 
     @app.post("/v1/agent/approvals")
     async def approve_side_effect(body: ApproveRequest, request: Request) -> JSONResponse:
-        """Accept a human-reviewed tool call at most once per fingerprint."""
+        """Accept a human-reviewed tool call bound to a pending run at most once per fingerprint."""
         rid = request_id(request.headers.get("x-request-id"))
-        out = execute_approved(body.tool, body.arguments, ledger)
+        auth = request.headers.get("authorization") or ""
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        if not token or not hmac.compare_digest(token, expected_approval_token):
+            approvals.labels("unauthorized").inc()
+            log_event(
+                log,
+                "approval",
+                request_id=rid,
+                run_id=body.run_id,
+                tool=body.tool,
+                status="unauthorized",
+            )
+            return JSONResponse(
+                {"status": "rejected", "error": "operator authentication required", "request_id": rid},
+                status_code=401,
+                headers={"x-request-id": rid, "www-authenticate": "Bearer"},
+            )
+        out = execute_approved(body.tool, body.arguments, ledger, run_id=body.run_id)
         approvals.labels(out["status"]).inc()
         log_event(
             log,
             "approval",
             request_id=rid,
+            run_id=body.run_id,
             approved_by=body.approved_by,
             tool=body.tool,
             status=out["status"],
             idempotency_key=out.get("idempotency_key"),
         )
-        code = 200 if out["status"] in ("accepted", "duplicate") else 400
+        if out["status"] in ("accepted", "duplicate"):
+            code = 200
+        elif "not bound to a pending run" in str(out.get("error") or ""):
+            code = 403
+        else:
+            code = 400
         return JSONResponse(
             {**out, "request_id": rid},
             status_code=code,

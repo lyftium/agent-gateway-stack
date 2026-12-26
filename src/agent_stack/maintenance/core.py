@@ -110,6 +110,11 @@ class MaintenanceStore:
 
 
 class MaintenanceAssistant:
+    tools = TOOLS
+
+    def _valid_call(self, name: str, args: dict[str, Any]) -> bool:
+        return validate_call({"name": name, "arguments": args})
+
     def __init__(
         self,
         store: MaintenanceStore,
@@ -212,7 +217,7 @@ class MaintenanceAssistant:
 
         for turn in range(1, self.max_turns + 1):
             try:
-                response = self.model(copy.deepcopy(messages), copy.deepcopy(TOOLS))
+                response = self.model(copy.deepcopy(messages), copy.deepcopy(self.tools))
                 choices = response["choices"]
                 if not isinstance(choices, list) or len(choices) != 1:
                     raise ValueError("expected one choice")
@@ -282,7 +287,7 @@ class MaintenanceAssistant:
             )
             for cid, name, args in batch:
                 try:
-                    valid = validate_call({"name": name, "arguments": args})
+                    valid = self._valid_call(name, args)
                 except (ValueError, TypeError, OverflowError):
                     valid = False
                 result = (

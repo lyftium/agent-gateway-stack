@@ -56,6 +56,13 @@ async function refresh() {
   }));
   if (!state.records.length) $("records").append(element("p", "No maintenance records.", "muted"));
 
+  $("documents").replaceChildren(...state.documents.map((d) => {
+    const el = element("div", undefined, "item");
+    el.append(element("strong", d.title),
+      element("p", (d.source === "synthetic" ? "Synthetic" : "Imported") + " · " + d.passages + " passage(s)", "muted"));
+    return el;
+  }));
+
   $("pending").replaceChildren(...state.pending.map((p) => {
     const el = element("div", undefined, "item");
     const actions = element("div", undefined, "actions");
@@ -103,6 +110,21 @@ function send(message) {
     const el = addMessage(result.status === "completed"
       ? result.answer
       : "The assistant stopped: " + result.status + ". Check the audit log for completed actions.");
+    if (result.sources && result.sources.length) {
+      const sources = element("div", undefined, "sources");
+      sources.append(element("strong", result.citation_status === "cited"
+        ? "Retrieved and cited passages" : "Retrieved passages"));
+      if (result.citation_status === "uncited") {
+        sources.append(element("p", "The answer does not cite a specific passage.", "muted"));
+      }
+      for (const source of result.sources) {
+        const details = element("details");
+        details.append(element("summary", source.title + " [" + source.citation + "]"),
+                       element("p", source.text));
+        sources.append(details);
+      }
+      el.append(sources);
+    }
     if (result.trace.length) {
       const details = element("details");
       details.append(element("summary", result.trace.length + " tool call(s)"),
@@ -123,6 +145,35 @@ $("chat-form").addEventListener("submit", (event) => {
 document.querySelectorAll(".example").forEach((button) => {
   button.addEventListener("click", () => send(button.dataset.message));
 });
+$("document-file").addEventListener("change", async () => {
+  const file = $("document-file").files[0];
+  if (!file) return;
+  $("document-status").textContent = "";
+  try {
+    if (!/\.(txt|md)$/i.test(file.name)) throw new Error("Choose a .txt or .md file.");
+    if (file.size > 80000) throw new Error("The file is too large.");
+    const content = new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer());
+    if (content.length > 20000) throw new Error("Documents are limited to 20,000 characters.");
+    $("document-content").value = content;
+    if (!$("document-title").value.trim()) $("document-title").value = file.name.slice(0, 120);
+  } catch (error) {
+    $("document-file").value = "";
+    $("document-status").textContent = "Could not import file: " + error.message;
+  }
+});
+
+$("document-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  run(async () => {
+    await api("/api/documents", {
+      title: $("document-title").value,
+      content: $("document-content").value
+    });
+    $("document-form").reset();
+    $("document-status").textContent = "Document added. You can now ask questions about it.";
+  });
+});
+
 $("evaluate").addEventListener("click", () => run(async () => {
   const result = await api("/api/evaluate", {});
   const m = result.metrics;

@@ -21,6 +21,24 @@ maintenance-web --mistral-model mistral-small-latest --db maintenance.db
 Online mode sends conversations and tool results to Mistral. The evaluation button in online mode
 also sends ten synthetic evaluation cases to the model.
 
+## Ask questions about documents
+
+The **Maintenance documents** panel lets you paste text or import a UTF-8 `.txt` or `.md` file.
+The library holds up to 20 documents of 20,000 characters each, including three synthetic manuals.
+Importing the same title and content twice does not create a duplicate. Use `--db` to keep
+imported documents after a restart. In Mistral mode, retrieved passages are sent to Mistral.
+
+The assistant searches documents with the gateway project's hybrid retriever, which combines
+BM25 and TF-IDF rankings. It returns up to three passages or reports insufficient evidence.
+The browser displays the retrieved passages next to the answer. If the model cites a document
+passage that was never retrieved in the conversation, the application withholds that answer.
+This check verifies that a citation refers to a retrieved passage; it does not prove that the
+passage supports every statement in the answer. Retrieval is lexical, so questions using different
+wording may miss relevant passages.
+
+The built-in tool-calling evaluation still uses its original four tools and ten synthetic cases.
+It does not evaluate document retrieval.
+
 ## Architecture
 
 ```mermaid
@@ -28,7 +46,7 @@ flowchart LR
     B[Browser] --> A[Maintenance assistant]
     A --> G[AI gateway: authentication and quotas]
     G --> M[Mistral or offline demo model]
-    A --> D[(SQLite records and audit log)]
+    A --> D[(SQLite records, documents and audit log)]
     B -->|Approve or reject deletion| A
 ```
 

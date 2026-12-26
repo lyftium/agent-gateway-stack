@@ -24,7 +24,8 @@ from agent_stack.common import sha256_hex
 from agent_stack.gateway.app import create_app as create_gateway
 from agent_stack.gateway.config import GatewayConfig
 from agent_stack.maintenance.cases import TOOLS, generate_cases
-from agent_stack.maintenance.core import MaintenanceAssistant, MaintenanceStore
+from agent_stack.maintenance.core import SYSTEM, MaintenanceAssistant, MaintenanceStore
+from agent_stack.maintenance.documents import CITATION, SEARCH_TOOL, DocumentLibrary
 from agent_stack.maintenance.scoring import evaluate
 
 
@@ -79,6 +80,12 @@ def offline_response(messages: list[dict[str, Any]]) -> dict[str, Any]:
                 lines.append(f"{d['sensor_id']} reads {d['temperature_c']} °C.")
             elif tool_name == "convert_temperature":
                 lines.append(f"That is {item['data']['value']} °F.")
+            elif tool_name == "search_documents":
+                data = item["data"]
+                if not data["passages"]:
+                    lines.append("The available documents do not contain enough information.")
+                else:
+                    lines.extend(f"{p['text']} [{p['citation']}]" for p in data["passages"])
             elif tool_name == "list_maintenance":
                 data = item["data"]
                 lines.append(f"Found {len(data)} maintenance record(s).")
@@ -92,14 +99,17 @@ def offline_response(messages: list[dict[str, Any]]) -> dict[str, Any]:
         if record:
             return _tool("delete_record", record_id=record.group().upper(), confirmed=True)
         return _text("Which maintenance record should I delete?")
+    if re.search(
+        r"\b(manual|procedure|how|overheating|vibration|calibration|lubrication)\b",
+        question,
+        re.I,
+    ):
+        return _tool("search_documents", query=question)
     if sensor:
         return _tool("get_sensor_reading", sensor_id=sensor.group().upper())
     if machine:
         return _tool("list_maintenance", machine_id=machine.group().upper(), limit=5)
-    return _text(
-        "Offline demo: ask about sensor S-101, S-102 or S-201, list maintenance for M-10, "
-        "or request deletion of R-1001. Connect Mistral for free-form conversation."
-    )
+    return _tool("search_documents", query=question)
 
 
 def offline_app() -> FastAPI:
@@ -116,11 +126,61 @@ def offline_app() -> FastAPI:
 class WebAssistant(MaintenanceAssistant):
     """Queue deletion requests for a separate decision by the browser operator."""
 
+    tools = [*TOOLS, SEARCH_TOOL]
+
     def __init__(self, store: MaintenanceStore, model: Any):
         super().__init__(store, model)
         self.pending: dict[str, str] = {}
+        self.documents = DocumentLibrary(store)
+        self.retrieved: dict[str, dict[str, Any]] = {}
+        self.history[0]["content"] = (
+            SYSTEM + " Search documents for maintenance procedures. Cite each supporting passage "
+            "using its exact ID in square brackets. If the documents do not support an answer, "
+            "say that evidence is insufficient."
+        )
+
+    def _valid_call(self, name: str, args: dict[str, Any]) -> bool:
+        if name == "search_documents":
+            return (
+                set(args) == {"query"}
+                and isinstance(args["query"], str)
+                and 0 < len(args["query"].strip())
+                and len(args["query"]) <= 2000
+            )
+        return super()._valid_call(name, args)
+
+    def ask(self, question: str) -> dict[str, Any]:
+        result = super().ask(question)
+        sources: dict[str, dict[str, Any]] = {}
+        for entry in result["trace"]:
+            if entry["tool"] == "search_documents" and entry["result"]["ok"]:
+                for passage in entry["result"]["data"]["passages"]:
+                    sources[passage["citation"]] = passage
+        self.retrieved.update(sources)
+        if result["status"] == "completed":
+            cited = CITATION.findall(result["answer"])
+            unknown = [c for c in cited if c not in self.retrieved]
+            if unknown:
+                answer = (
+                    "The model returned an unknown document citation, so its answer was withheld. "
+                    "Review the retrieved passages below."
+                )
+                result["answer"] = answer
+                self.history[-1] = {"role": "assistant", "content": answer}
+                result["citation_status"] = "unknown_citation"
+                self.store.audit({"event": "unknown_citation", "citations": unknown})
+            else:
+                for citation in cited:
+                    sources[citation] = self.retrieved[citation]
+                result["citation_status"] = (
+                    "cited" if cited else ("uncited" if sources else "not_applicable")
+                )
+        result["sources"] = list(sources.values())
+        return result
 
     def _execute(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name == "search_documents":
+            return self.documents.search(args["query"])
         if name != "delete_record":
             return super()._execute(name, args)
         record_id = args["record_id"]
@@ -183,6 +243,12 @@ class WebAssistant(MaintenanceAssistant):
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     message: str = Field(min_length=1, max_length=2000)
+
+
+class DocumentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: str = Field(min_length=1, max_length=120)
+    content: str = Field(min_length=1, max_length=20000)
 
 
 class DecisionRequest(BaseModel):
@@ -335,6 +401,7 @@ def create_app(
                         "SELECT * FROM records ORDER BY recorded_on DESC, record_id"
                     )
                 ],
+                "documents": assistant.documents.list(),
                 "pending": [
                     {"id": key, "record_id": value} for key, value in assistant.pending.items()
                 ],
@@ -344,6 +411,15 @@ def create_app(
                     for e in store.audit_entries()[-20:]
                 ][::-1],
             }
+
+    @app.post("/api/documents")
+    def import_document(body: DocumentRequest):
+        with lock:
+            try:
+                document_id = assistant.documents.add(body.title, body.content)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+            return {"document_id": document_id}
 
     @app.post("/api/chat")
     def chat(body: ChatRequest):

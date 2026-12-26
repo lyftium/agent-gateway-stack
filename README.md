@@ -3,7 +3,8 @@
 ## Try the interactive maintenance assistant
 
 Ask about equipment sensors, inspect maintenance records, and approve or reject deletions in the
-browser. Every model request passes through the AI gateway.
+browser. Import your own text documents and get answers with links to the retrieved passages.
+Every model request passes through the AI gateway.
 
 ```bash
 pip install -e .

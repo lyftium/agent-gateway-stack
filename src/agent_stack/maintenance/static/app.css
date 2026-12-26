@@ -33,3 +33,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .actions { display: flex; gap: 8px; margin-top: 10px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
 @media (max-width: 800px) { main { grid-template-columns: 1fr; } header { align-items: flex-start; flex-direction: column; } }
+#document-form { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+textarea { width: 100%; padding: 10px; border: 1px solid #b8c3d2; border-radius: 7px; font: inherit; resize: vertical; }
+.sources { margin-top: 12px; border-top: 1px solid #dce2ea; padding-top: 10px; }
+summary { cursor: pointer; }

@@ -10,7 +10,7 @@
 </head>
 <body>
   <header>
-    <div><h1>Maintenance Assistant</h1><p>Inspect equipment, review records, and approve changes.</p></div>
+    <div><h1>Maintenance Assistant</h1><p>Inspect equipment, consult manuals, and approve changes.</p></div>
     <span id="mode" class="badge">Loading</span>
   </header>
   <main>
@@ -19,12 +19,13 @@
       <div class="examples">
         <button class="example" data-message="Check sensor S-201">Check sensor S-201</button>
         <button class="example" data-message="Show maintenance for M-10">Show M-10 records</button>
+        <button class="example" data-message="What is the overheating procedure?">Find a maintenance procedure</button>
         <button class="example" data-message="Delete record R-1001">Request deletion</button>
       </div>
       <div id="messages" aria-live="polite"></div>
       <form id="chat-form">
         <label class="sr" for="message">Message</label>
-        <input id="message" maxlength="2000" placeholder="Ask about a sensor or maintenance record" required>
+        <input id="message" maxlength="2000" placeholder="Ask about equipment, maintenance records, or a procedure" required>
         <button id="send" type="submit" class="primary">Send</button>
       </form>
     </section>
@@ -46,6 +47,21 @@
       <h2>Audit log</h2>
       <p id="audit-status"></p>
       <div id="audit"></div>
+    </section>
+    <section class="panel">
+      <h2>Maintenance documents</h2>
+      <p>The assistant searches these documents and shows the passages it retrieved. The initial manuals are synthetic.</p>
+      <div id="documents"></div>
+      <form id="document-form">
+        <label for="document-title">Title</label>
+        <input id="document-title" maxlength="120" required>
+        <label for="document-file">Import a UTF-8 text or Markdown file (optional)</label>
+        <input id="document-file" type="file" accept=".txt,.md,text/plain,text/markdown">
+        <label for="document-content">Content</label>
+        <textarea id="document-content" maxlength="20000" rows="5" required></textarea>
+        <button type="submit" class="primary">Add document</button>
+        <p id="document-status" role="status"></p>
+      </form>
     </section>
     <section class="panel">
       <h2>Tool-calling evaluation</h2>

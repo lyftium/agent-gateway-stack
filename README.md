@@ -1,5 +1,18 @@
 # Applied AI | A FastAPI gateway and a tool-calling agent
 
+## Try the interactive maintenance assistant
+
+Ask about equipment sensors, inspect maintenance records, and approve or reject deletions in the
+browser. Every model request passes through the AI gateway.
+
+```bash
+pip install -e .
+maintenance-web
+```
+
+Open http://127.0.0.1:8080. No API key is needed for the offline demo.
+See the [maintenance assistant guide](docs/maintenance-assistant.md) to connect Mistral.
+
 **What should happen when an AI assistant asks to perform an action?** I built two services to separate model access from tool execution. The gateway handles routing, failover and quotas. The agent validates arguments, bounds the number of calls and stops when an operator must approve a request.
 
 [Run the demo](docs/DEMO.md) · [Inspect the services](src/agent_stack) · [TypeScript client](ts-client) · [Deployment](deploy)

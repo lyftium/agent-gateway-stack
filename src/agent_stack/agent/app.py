@@ -264,7 +264,11 @@ def create_app(
                 status="unauthorized",
             )
             return JSONResponse(
-                {"status": "rejected", "error": "operator authentication required", "request_id": rid},
+                {
+                    "status": "rejected",
+                    "error": "operator authentication required",
+                    "request_id": rid,
+                },
                 status_code=401,
                 headers={"x-request-id": rid, "www-authenticate": "Bearer"},
             )

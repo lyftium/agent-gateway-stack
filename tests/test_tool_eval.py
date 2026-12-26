@@ -83,7 +83,11 @@ def test_refuse_fails_on_max_steps_hallucination_or_unrelated_tool():
     assert (
         tool_eval.score_case(
             case,
-            {"status": "completed", "steps": [], "answer": "The density at 50000 m is 0.001 kg/m3."},
+            {
+                "status": "completed",
+                "steps": [],
+                "answer": "The density at 50000 m is 0.001 kg/m3.",
+            },
         )["pass"]
         is False
     )

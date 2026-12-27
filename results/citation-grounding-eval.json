@@ -1,0 +1,181 @@
+{
+  "schema": "agent_gateway_stack.citation_grounding_eval.v1",
+  "synthetic": true,
+  "corpus_passages": 24,
+  "total_cases": 24,
+  "exact_status_accuracy": 1.0,
+  "false_accept_rate": 0.0,
+  "false_reject_rate": 0.0,
+  "latency_p50_us": 38.0,
+  "latency_p95_us": 75.0,
+  "cases": [
+    {
+      "cid": "g01",
+      "expected": "grounded",
+      "actual": "grounded",
+      "abstain_recommended": false,
+      "ok": true
+    },
+    {
+      "cid": "g02",
+      "expected": "grounded",
+      "actual": "grounded",
+      "abstain_recommended": false,
+      "ok": true
+    },
+    {
+      "cid": "g03",
+      "expected": "grounded",
+      "actual": "grounded",
+      "abstain_recommended": false,
+      "ok": true
+    },
+    {
+      "cid": "g04",
+      "expected": "grounded",
+      "actual": "grounded",
+      "abstain_recommended": false,
+      "ok": true
+    },
+    {
+      "cid": "g05",
+      "expected": "grounded",
+      "actual": "grounded",
+      "abstain_recommended": false,
+      "ok": true
+    },
+    {
+      "cid": "g06",
+      "expected": "grounded",
+      "actual": "grounded",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "f01",
+      "expected": "fabricated_citation",
+      "actual": "fabricated_citation",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "f02",
+      "expected": "fabricated_citation",
+      "actual": "fabricated_citation",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "f03",
+      "expected": "fabricated_citation",
+      "actual": "fabricated_citation",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "f04",
+      "expected": "fabricated_citation",
+      "actual": "fabricated_citation",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "f05",
+      "expected": "fabricated_citation",
+      "actual": "fabricated_citation",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "f06",
+      "expected": "fabricated_citation",
+      "actual": "fabricated_citation",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "n01",
+      "expected": "numeric_mismatch",
+      "actual": "numeric_mismatch",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "n02",
+      "expected": "numeric_mismatch",
+      "actual": "numeric_mismatch",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "n03",
+      "expected": "numeric_mismatch",
+      "actual": "numeric_mismatch",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "n04",
+      "expected": "numeric_mismatch",
+      "actual": "numeric_mismatch",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "n05",
+      "expected": "numeric_mismatch",
+      "actual": "numeric_mismatch",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "n06",
+      "expected": "numeric_mismatch",
+      "actual": "numeric_mismatch",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "u01",
+      "expected": "ungrounded_claim",
+      "actual": "ungrounded_claim",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "u02",
+      "expected": "ungrounded_claim",
+      "actual": "ungrounded_claim",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "u03",
+      "expected": "ungrounded_claim",
+      "actual": "ungrounded_claim",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "u04",
+      "expected": "ungrounded_claim",
+      "actual": "ungrounded_claim",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "u05",
+      "expected": "missing_citations",
+      "actual": "missing_citations",
+      "abstain_recommended": true,
+      "ok": true
+    },
+    {
+      "cid": "u06",
+      "expected": "missing_citations",
+      "actual": "missing_citations",
+      "abstain_recommended": true,
+      "ok": true
+    }
+  ]
+}

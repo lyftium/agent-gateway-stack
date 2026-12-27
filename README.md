@@ -108,6 +108,12 @@ A separate public retrieval check used BEIR SciFact test queries against 5,183 s
 
 These SciFact figures are ranking metrics on a public claim-retrieval set. They are not the 24-passage product corpus, not LLM answer faithfulness, and not a production RAG score.
 
+Deterministic citation-grounding check ([`src/agent_stack/agent/citation_verifier.py`](src/agent_stack/agent/citation_verifier.py), [`bench/citation_grounding_eval.py`](bench/citation_grounding_eval.py), [`results/citation-grounding-eval.json`](results/citation-grounding-eval.json)) across 24 hand-constructed cases on the 24-passage corpus (6 grounded including explicit abstention, 6 fabricated citation IDs, 6 altered numeric values, 6 unsupported claims or missing citations; 25 latency repeats):
+
+| Cases | Exact status acc. | False-accept rate | False-reject rate | p50 (µs) | p95 (µs) |
+|---:|---:|---:|---:|---:|---:|
+| 24 | 1.0 | 0.0 | 0.0 | 38.0 | 75.0 |
+
 ## Limits
 
 - Quotas and the approval ledger are per replica and in memory. There is no shared durable store. Concurrent calls can overdraw a token budget because usage is charged after the upstream response.
@@ -117,6 +123,7 @@ These SciFact figures are ranking metrics on a public claim-retrieval set. They 
 - Local Kind transcripts and manifest schema checks are not a production deployment. GPU-backed overlays in the tree have not been applied.
 - The 24-passage retrieval check is lexical and tiny: 24 self-contained public reference passages and 20 queries using BM25 + char/word TF-IDF. It reports retrieval and abstention metrics, not end-to-end LLM answer faithfulness. Abstention thresholds (`min_bm25_score=5.5`, `min_tfidf_cosine=0.25`) were calibrated on the observed score gap after initial defaults (`2.0` / `0.14`) failed to refuse incidental single-word overlaps, so an unseen corpus requires recalibration.
 - The SciFact check is n=300 public test queries over 5,183 abstracts. It measures ranking, including one local MiniLM dense run. It does not score generated answers, and it does not replace the 24-passage product corpus.
+- The citation-grounding check is a deterministic lexical/numeric check over 24 hand-constructed cases on the 24-passage corpus. It catches unknown `[doc-id]` tags, altered numeric literals, missing citations, and low-overlap claims, but it is not a semantic NLI model and does not establish end-to-end LLM faithfulness.
 
 ## Reproduction
 
@@ -150,6 +157,7 @@ The published overhead file was not re-run for this note. The command that match
 python bench/gateway_overhead.py --requests 1500 --concurrency 1,8,32 --repeats 3 \
   --out results/gateway-overhead.json
 python bench/rag_eval.py --repeats 25 --out results/rag-eval.json
+python bench/citation_grounding_eval.py --repeats 25 --out results/citation-grounding-eval.json
 python bench/public_rag_eval.py --download --out results/scifact-rag-eval.json
 ```
 

@@ -204,8 +204,7 @@ def compute_psi(
         raise ValueError("baseline and current require at least 2 samples")
     ordered = sorted(baseline)
     edges = [
-        ordered[min(len(ordered) - 1, int((i / n_bins) * len(ordered)))]
-        for i in range(1, n_bins)
+        ordered[min(len(ordered) - 1, int((i / n_bins) * len(ordered)))] for i in range(1, n_bins)
     ]
     unique_edges = sorted(set(edges))
 

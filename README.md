@@ -175,6 +175,19 @@ A zero-runtime-dependency TypeScript SDK (`GatewayClient`, `AgentClient`, chunke
 cd ts-client && npm install && npm run typecheck && npm test
 ```
 
+### RBAC, Hash-Chained SQLite Audit Ledger, FinOps Gate & Drift Monitor (`results/governance_drift_receipt.json`)
+
+[`src/agent_stack/gateway/governance.py`](src/agent_stack/gateway/governance.py) adds pure-stdlib governance primitives for regulated enterprise deployments:
+
+| Control | Measured result (CPU, local SQLite fsync, seed 42) |
+|---|---|
+| **RBAC tool ACL** (`viewer`/`engineer`/`approver`/`admin`) | **10 / 10 (100%)** allow/deny decisions |
+| **SHA-256 hash-chained SQLite audit log** (`200` rows) | **496.0 µs** p50 / `1,097.3 µs` p95 write · tamper at row `100` detected (`entry_hash_mismatch`) |
+| **FinOps per-tenant budget gate** (`$0.01` cap) | Admitted `[2000, 2000, 1000]` tokens, rejected `500` (`finops_budget_exceeded`) |
+| **PSI + p95 latency drift monitor** | Normal: `status=ok`, `PSI=0.049`, `p95_ratio=1.006` · Shifted: `status=alert`, `PSI=6.479`, `p95_ratio=1.676` |
+
+Single-node SQLite ledger and synthetic Gaussian latency samples; multi-replica production deployments require PostgreSQL/Redis (or Kuadrant/Limitador) and live Prometheus scrape series.
+
 ### Helm chart & Argo CD GitOps (`deploy/charts/` · `deploy/gitops/`)
 
 A hardened Helm v2 chart (`deploy/charts/agent-gateway-stack/`, with zero-downtime `maxUnavailable: 0` rolling updates, `PodDisruptionBudget`, `HorizontalPodAutoscaler`, default-deny `NetworkPolicy`, non-root + read-only rootfs + `RuntimeDefault` seccomp) and a declarative Argo CD `Application` manifest (`deploy/gitops/argocd-application.yaml`) are linted and schema-checked with `kubeconform` in CI:

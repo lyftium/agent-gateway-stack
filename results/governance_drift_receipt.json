@@ -1,0 +1,54 @@
+{
+  "schema": "agent_stack.governance_drift_receipt.v1",
+  "dataset": "synthetic deterministic RBAC, SQLite audit, FinOps & latency telemetry",
+  "hardware": "CPU (local SQLite fsync)",
+  "rbac": {
+    "cases": 10,
+    "correct": 10,
+    "accuracy": 1.0
+  },
+  "audit_ledger": {
+    "rows_written": 200,
+    "write_p50_us": 496.0,
+    "write_p95_us": 1097.3,
+    "clean_chain_ok": true,
+    "tamper_detected": true,
+    "tamper_broken_seq": 100,
+    "tamper_reason": "entry_hash_mismatch"
+  },
+  "finops_gate": {
+    "limit_usd": 0.01,
+    "token_requests": [
+      2000,
+      2000,
+      1000,
+      500
+    ],
+    "admitted": [
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "drift_monitor": {
+    "normal": {
+      "status": "ok",
+      "psi": 0.049037,
+      "baseline_p95_ms": 25.237,
+      "current_p95_ms": 25.4,
+      "p95_ratio": 1.006
+    },
+    "shifted": {
+      "status": "alert",
+      "psi": 6.478706,
+      "baseline_p95_ms": 25.237,
+      "current_p95_ms": 42.297,
+      "p95_ratio": 1.676
+    }
+  },
+  "limits": [
+    "Single-node SQLite ledger and in-memory FinOps counter; multi-replica production deployments require PostgreSQL/Redis or Kuadrant/Limitador.",
+    "Telemetry drift runs on synthetic Gaussian latency samples (seed 42); production requires live Prometheus scrape series."
+  ]
+}

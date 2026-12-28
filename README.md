@@ -11,8 +11,9 @@ standalone demos run a scripted agent in JavaScript, not an LLM.
 | Part | What it does |
 |---|---|
 | CAD repair agent | Edits a synthetic mounting plate through tools. An independent geometric verifier checks the result again, and the designer approves it before export (OpenSCAD, DXF, JSON). A rejected tool call returns the reason, so the agent can correct the call. [Guide](docs/cad-repair.md) |
-| Maintenance assistant | Hybrid document search with cited passages, sensor and record tools, operator-approved deletions, and a hash-chained SQLite audit log. [Guide](docs/maintenance-assistant.md) |
-| AI gateway | Tenant keys, model allowlists, token quotas and upstream failover. Measured overhead is reported under [Three decisions you can inspect](#three-decisions-you-can-inspect). |
+| Maintenance assistant | Hybrid document search with cited passages (`0.6561` nDCG@10 on 300 SciFact queries; `24/24` citation grounding), sensor and record tools, operator-approved deletions, and a hash-chained SQLite audit log. [Guide](docs/maintenance-assistant.md) |
+| AI gateway & governance | Tenant keys, model allowlists, token quotas, upstream failover, RBAC tool ACL (`10/10`), SHA-256 hash-chained SQLite audit (`496 µs` p50, tamper detection), FinOps budget gate, and PSI + p95 latency drift monitor. Measured overhead and controls are reported under [Four decisions you can inspect](#four-decisions-you-can-inspect). |
+| TypeScript SDK & GitOps | Zero-dependency strict TypeScript client ([`ts-client/`](ts-client/README.md), Node 22 CI, SSE streaming, SHA-256 approval parity) plus hardened Helm v2 chart (`PDB`, `HPA`, default-deny `NetworkPolicy`, non-root read-only rootfs) and declarative Argo CD `Application` validated with `kubeconform` in CI ([`deploy/`](deploy)). |
 
 Run the complete application locally:
 
@@ -31,13 +32,14 @@ the [maintenance assistant guide](docs/maintenance-assistant.md).
 
 [Run the demo](docs/DEMO.md) · [Inspect the services](src/agent_stack) · [TypeScript client](ts-client) · [Deployment](deploy)
 
-## Three decisions you can inspect
+## Four decisions you can inspect
 
 | Decision | What I measured | Where the evidence stops |
 |---|---|---|
 | Require explicit approval before side effects | [Six recorded Qwen tool cases](docs/evidence/tool-eval-2026-12-22.md) passed, including three successful calls, one approval stop and two rejected arguments. | One CPU run. The tool layer rejected the invalid calls. Approval records an intent in memory. It cannot execute a job. |
 | Choose a retriever by the downstream task | [On 300 SciFact queries](results/scifact-rag-eval.json), hybrid fusion had the best nDCG@10 (0.6561). Character and word TF-IDF retrieved more relevant passages at ten (recall 0.8067 versus 0.7838). | Ranking and recall measure retrieval. Generated answers need a separate evaluation. |
 | Isolate gateway overhead | [Non-streaming median overhead](docs/benchmark.md) was 1.65 ms at concurrency one on an M1 Pro. | Instant mock, one worker per service, three repetitions of 1,500 requests. Model inference time is excluded. |
+| Enforce RBAC, tamper-evident audit, FinOps & drift | [Governance receipt](results/governance_drift_receipt.json): RBAC `10/10`, SHA-256 SQLite audit `496.0 µs` p50 (row-100 tamper caught), `$0.01` FinOps cap enforced, PSI drift `0.049` normal vs `6.479` shifted, plus Helm v2 + Argo CD GitOps `kubeconform` CI. | Single-node SQLite fsync and synthetic Gaussian latency samples (`seed=42`). Multi-replica deployments require PostgreSQL/Redis and live Prometheus series. |
 
 Before deploying across replicas I would move quota and approval state to shared storage, authenticate operators and test concurrent reservations.
 

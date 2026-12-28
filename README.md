@@ -13,7 +13,7 @@ standalone demos run a scripted agent in JavaScript, not an LLM.
 | CAD repair agent | Edits a synthetic mounting plate through tools. An independent geometric verifier checks the result again, and the designer approves it before export (OpenSCAD, DXF, JSON). A rejected tool call returns the reason, so the agent can correct the call. [Guide](docs/cad-repair.md) |
 | Maintenance assistant | Hybrid document search with cited passages (`0.6561` nDCG@10 on 300 SciFact queries; `24/24` citation grounding), sensor and record tools, operator-approved deletions, and a hash-chained SQLite audit log. [Guide](docs/maintenance-assistant.md) |
 | AI gateway & governance | Tenant keys, model allowlists, token quotas, upstream failover, RBAC tool ACL (`10/10`), SHA-256 hash-chained SQLite audit (`496 µs` p50, tamper detection), FinOps budget gate, and PSI + p95 latency drift monitor. Measured overhead and controls are reported under [Four decisions you can inspect](#four-decisions-you-can-inspect). |
-| TypeScript SDK & GitOps | Zero-dependency strict TypeScript client ([`ts-client/`](ts-client/README.md), Node 22 CI, SSE streaming, SHA-256 approval parity) plus hardened Helm v2 chart (`PDB`, `HPA`, default-deny `NetworkPolicy`, non-root read-only rootfs) and declarative Argo CD `Application` validated with `kubeconform` in CI ([`deploy/`](deploy)). |
+| TypeScript SDK, React UI & GitOps | Zero-dependency strict TypeScript client ([`ts-client/`](ts-client/README.md), Node 22 CI, SSE streaming, SHA-256 approval parity), React 19 + strict TypeScript + Vite approval & governance studio ([`web/`](web/README.md), Vitest + Vite build in CI), plus hardened Helm v2 chart (`PDB`, `HPA`, default-deny `NetworkPolicy`, non-root read-only rootfs) and declarative Argo CD `Application` validated with `kubeconform` in CI ([`deploy/`](deploy)). |
 
 Run the complete application locally:
 
@@ -30,7 +30,7 @@ the [maintenance assistant guide](docs/maintenance-assistant.md).
 
 **What should happen when an AI assistant asks to perform an action?** I built two services to separate model access from tool execution. The gateway handles routing, failover and quotas. The agent validates arguments, bounds the number of calls and stops when an operator must approve a request.
 
-[Run the demo](docs/DEMO.md) · [Inspect the services](src/agent_stack) · [TypeScript client](ts-client) · [Deployment](deploy)
+[Run the demo](docs/DEMO.md) · [Inspect the services](src/agent_stack) · [React/TS Studio](web) · [TypeScript client](ts-client) · [Deployment](deploy)
 
 ## Four decisions you can inspect
 

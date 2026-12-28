@@ -8,3 +8,5 @@ __pycache__/
 .env*
 ts-client/node_modules/
 ts-client/dist/
+web/node_modules/
+web/dist/

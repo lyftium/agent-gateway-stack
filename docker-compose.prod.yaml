@@ -1,0 +1,105 @@
+# Production-style HA local stack with shared state (Postgres 16, Redis 7)
+# and full observability (Prometheus + Alert rules + Grafana dashboard).
+#   docker compose -f docker-compose.prod.yaml up --build
+#   Gateway:    http://127.0.0.1:8001/readyz
+#   Agent UI:   http://127.0.0.1:8000/
+#   Prometheus: http://127.0.0.1:9090/
+#   Grafana:    http://127.0.0.1:3000/  (anonymous viewer enabled for local dev)
+
+x-hardened: &hardened
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: agent_gateway
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: dev-only-change-me
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./src/agent_stack/gateway/postgres_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway -d agent_gateway"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mockllm:
+    build: .
+    <<: *hardened
+    command: ["mockllm"]
+    environment:
+      MOCK_TTFT_MS: "50"
+      MOCK_TOKEN_DELAY_MS: "10"
+
+  gateway:
+    build: .
+    <<: *hardened
+    command: ["gateway"]
+    environment:
+      GATEWAY_CONFIG: /config/local.yaml
+      DATABASE_URL: postgresql://gateway:dev-only-change-me@postgres:5432/agent_gateway
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./config:/config:ro
+    ports: ["8001:8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mockllm:
+        condition: service_started
+
+  agent:
+    build: .
+    <<: *hardened
+    command: ["agent"]
+    environment:
+      AGENT_GATEWAY_URL: http://gateway:8080/v1
+      AGENT_API_KEY: dev-agent-key
+      AGENT_MODEL: chat
+      DATABASE_URL: postgresql://gateway:dev-only-change-me@postgres:5432/agent_gateway
+    ports: ["8000:8080"]
+    depends_on:
+      gateway:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=7d"
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["9090:9090"]
+    depends_on: [gateway, agent]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: dev-only-change-me
+    volumes:
+      - ./deploy/monitoring/grafana-dashboard.json:/var/lib/grafana/dashboards/agent-gateway.json:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  pgdata:

@@ -1,0 +1,49 @@
+groups:
+  - name: agent_gateway_slo
+    rules:
+      - alert: GatewayHighErrorRate
+        expr: |
+          sum(rate(gateway_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(gateway_requests_total[5m])), 1e-6) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Gateway 5xx error rate exceeded 5% over 5m"
+
+      - alert: GatewayHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(gateway_request_seconds_bucket[5m]))
+          ) > 2.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gateway p95 end-to-end latency exceeded 2.5s"
+
+      - alert: GatewayQuotaRejectionSpike
+        expr: sum by (tenant) (rate(gateway_quota_rejections_total[5m])) > 0.5
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tenant quota rejections exceeded 0.5 req/s"
+
+      - alert: AgentUnauthorizedApprovalBurst
+        expr: sum(increase(agent_approvals_total{status="unauthorized"}[5m])) >= 5
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Detected 5 or more unauthorized approval attempts in 5m"
+
+      - alert: AgentUpstreamFailoverActive
+        expr: sum by (upstream) (rate(gateway_upstream_failures_total[5m])) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Upstream errors are triggering gateway failover"

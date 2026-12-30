@@ -199,4 +199,11 @@ helm lint deploy/charts/agent-gateway-stack
 helm template agent-gateway-stack deploy/charts/agent-gateway-stack
 ```
 
+### Production HA Compose, PostgreSQL DDL & Prometheus/Grafana Observability
+
+For multi-replica deployments beyond the single-node SQLite/in-memory defaults, the repository includes:
+- **PostgreSQL 16 schema ([`src/agent_stack/gateway/postgres_schema.sql`](src/agent_stack/gateway/postgres_schema.sql)):** immutable SHA-256 hash-chained `audit_events` (enforced via `BEFORE UPDATE OR DELETE` trigger), atomic row-locked `reserve_tenant_budget()` FinOps accounting (`SELECT ... FOR UPDATE`), and `(run_id, idempotency_key)`-constrained `approval_ledger`.
+- **Prometheus & Grafana ([`deploy/monitoring/`](deploy/monitoring)):** scrape configs, 5 SLO alert rules matching exported metrics (`gateway_requests_total`, `gateway_request_seconds_bucket`, `gateway_quota_rejections_total`, `gateway_upstream_failures_total`, `agent_approvals_total`), and a 7-panel Grafana dashboard.
+- **Full local HA stack ([`docker-compose.prod.yaml`](docker-compose.prod.yaml)):** `postgres:16-alpine` + `redis:7-alpine` + `gateway` + `agent` + `mockllm` + `prometheus` + `grafana` with healthchecks and hardened read-only rootfs defaults. *Note:* runtime adapters inside `gateway` and `agent` currently default to in-memory/SQLite state; the SQL schema and Compose profile provide the target multi-replica deployment blueprint.
+
 [Demo](docs/DEMO.md) · [Evidence](docs/evidence/README.md) · [Benchmark method](docs/benchmark.md) · [Tool eval](docs/tool-eval.md) · [Retrieval eval](docs/rag-eval.md) · [Verification boundary](docs/vnv.md) · [MIT license](LICENSE)

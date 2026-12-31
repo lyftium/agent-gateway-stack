@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createLiveRun,
   fetchReadyz,
@@ -101,6 +101,30 @@ export function App() {
       cancelled = true;
     };
   }, [runResult]);
+
+  const bootedRef = useRef(false);
+
+  useEffect(() => {
+    if (bootedRef.current || mode !== "offline") return;
+    bootedRef.current = true;
+    let cancelled = false;
+    const initialTask = SAMPLE_SCENARIOS[1].task;
+    simulator.run(initialTask).then(async (response) => {
+      if (cancelled) return;
+      setRunResult(response);
+      const nextLog = await appendAuditEntry(
+        [],
+        "ops-lead",
+        "approver",
+        `agent.run:${response.record.run_id}`,
+        response.status,
+      );
+      if (!cancelled) setAuditLog(nextLog);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, simulator]);
 
   useEffect(() => {
     verifyAuditEntries(auditLog).then((res) => setChainValid(res.ok));

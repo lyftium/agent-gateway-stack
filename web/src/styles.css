@@ -1,13 +1,13 @@
 :root {
-  --bg: #090d14;
-  --surface: #0f1623;
-  --surface-alt: #131c2c;
-  --border: #1f2c42;
-  --text: #e6edf7;
-  --muted: #8b9bb4;
-  --cobalt: #2563eb;
-  --cobalt-bright: #3b82f6;
-  --emerald: #10b981;
+  --bg: #060b12;
+  --surface: #0b1724;
+  --surface-alt: #0f2031;
+  --border: #1d3648;
+  --text: #eff6ff;
+  --muted: #9eb7ca;
+  --cobalt: #60f5ff;
+  --cobalt-bright: #38bdf8;
+  --emerald: #2df598;
   --amber: #f59e0b;
   --crimson: #ef4444;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -111,7 +111,8 @@ body {
 
 .seg button.active {
   background: var(--cobalt);
-  color: #fff;
+  color: #021420;
+  font-weight: 600;
 }
 
 select,
@@ -202,7 +203,7 @@ textarea:focus {
 
 .btn {
   background: var(--cobalt);
-  color: #fff;
+  color: #021420;
   border: 0;
   border-radius: 8px;
   padding: 8px 14px;
@@ -251,8 +252,8 @@ textarea:focus {
 }
 
 .answer-box {
-  background: rgba(37, 99, 235, 0.08);
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  background: rgba(96, 245, 255, 0.08);
+  border: 1px solid rgba(96, 245, 255, 0.28);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 12px;
@@ -304,7 +305,7 @@ pre {
   padding: 8px;
   border-radius: 6px;
   word-break: break-all;
-  color: #93c5fd;
+  color: #60f5ff;
   margin-bottom: 10px;
 }
 

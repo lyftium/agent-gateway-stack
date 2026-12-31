@@ -46,6 +46,8 @@ export function App() {
 
   const [auditLog, setAuditLog] = useState<readonly AuditEntry[]>([]);
   const [chainValid, setChainValid] = useState<boolean>(true);
+  const [brokenSeq, setBrokenSeq] = useState<number | null>(null);
+  const [cleanSnapshot, setCleanSnapshot] = useState<readonly AuditEntry[] | null>(null);
 
   useEffect(() => {
     if (mode === "offline") {
@@ -127,25 +129,48 @@ export function App() {
   }, [mode, simulator]);
 
   useEffect(() => {
-    verifyAuditEntries(auditLog).then((res) => setChainValid(res.ok));
+    verifyAuditEntries(auditLog).then((res) => {
+      setChainValid(res.ok);
+      setBrokenSeq(res.brokenSeq);
+    });
   }, [auditLog]);
 
   const approvalRbac = checkRolePermission(role, "approve_action");
 
-  async function handleRun(e: React.FormEvent) {
-    e.preventDefault();
-    if (!task.trim()) return;
+  function handleSimulateTamper() {
+    if (auditLog.length === 0) return;
+    if (!cleanSnapshot) {
+      setCleanSnapshot(auditLog);
+    }
+    const next = auditLog.map((entry, idx) =>
+      idx === auditLog.length - 1
+        ? { ...entry, status: "tampered_override" }
+        : entry,
+    );
+    setAuditLog(next);
+  }
+
+  function handleRestoreChain() {
+    if (!cleanSnapshot) return;
+    setAuditLog(cleanSnapshot);
+    setCleanSnapshot(null);
+  }
+
+  async function executeTask(promptText: string) {
+    if (!promptText.trim()) return;
     setRunning(true);
     setRunError(null);
     setApprovalReply(null);
     try {
       const response =
         mode === "offline"
-          ? await simulator.run(task)
-          : await createLiveRun(task, maxSteps);
+          ? await simulator.run(promptText)
+          : await createLiveRun(promptText, maxSteps);
       setRunResult(response);
+      const baseLog = cleanSnapshot ?? auditLog;
+      if (cleanSnapshot) setCleanSnapshot(null);
       const nextLog = await appendAuditEntry(
-        auditLog,
+        baseLog,
         approvedBy || "operator",
         role,
         `agent.run:${response.record.run_id}`,
@@ -159,16 +184,23 @@ export function App() {
     }
   }
 
+  async function handleRun(e: React.FormEvent) {
+    e.preventDefault();
+    await executeTask(task);
+  }
+
   async function handleApprove(e: React.FormEvent) {
     e.preventDefault();
     if (!runResult?.pending_call) return;
+    const baseLog = cleanSnapshot ?? auditLog;
+    if (cleanSnapshot) setCleanSnapshot(null);
     if (!approvalRbac.allowed) {
       setApprovalReply({
         httpStatus: 403,
         body: { status: "rejected", error: approvalRbac.reason },
       });
       const deniedLog = await appendAuditEntry(
-        auditLog,
+        baseLog,
         approvedBy || "operator",
         role,
         `approval:${runResult.pending_call.tool}`,
@@ -192,7 +224,7 @@ export function App() {
           : await submitLiveApproval(req, approvalToken);
       setApprovalReply(out);
       const nextLog = await appendAuditEntry(
-        auditLog,
+        baseLog,
         req.approved_by,
         role,
         `approval:${req.tool}`,
@@ -267,8 +299,11 @@ export function App() {
                 <button
                   key={s.id}
                   type="button"
-                  className="chip"
-                  onClick={() => setTask(s.task)}
+                  className={task === s.task ? "chip active" : "chip"}
+                  onClick={() => {
+                    setTask(s.task);
+                    void executeTask(s.task);
+                  }}
                 >
                   {s.label}
                 </button>
@@ -465,7 +500,9 @@ export function App() {
             <h2>
               <span>4. Session SHA-256 Audit Chain</span>
               <span className={`pill ${chainValid ? "ok" : "err"}`}>
-                {chainValid ? `verified (${auditLog.length})` : "tamper detected"}
+                {chainValid
+                  ? `verified (${auditLog.length})`
+                  : `tamper detected (#${brokenSeq ?? "?"})`}
               </span>
             </h2>
             {auditLog.length === 0 ? (
@@ -474,8 +511,37 @@ export function App() {
               </p>
             ) : (
               <div>
+                <div className="audit-actions">
+                  <span className="muted">
+                    {chainValid
+                      ? "All prev_hash links match canonical digests."
+                      : `Entry #${brokenSeq ?? "?"} hash mismatch after mutation.`}
+                  </span>
+                  {chainValid ? (
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      onClick={handleSimulateTamper}
+                    >
+                      Simulate Tamper
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      onClick={handleRestoreChain}
+                    >
+                      Restore Chain
+                    </button>
+                  )}
+                </div>
                 {auditLog.map((entry) => (
-                  <div key={entry.seq} className="audit-row">
+                  <div
+                    key={entry.seq}
+                    className={
+                      entry.seq === brokenSeq ? "audit-row tampered" : "audit-row"
+                    }
+                  >
                     <span>#{entry.seq}</span>
                     <div>
                       <div>

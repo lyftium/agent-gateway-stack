@@ -25,6 +25,12 @@ export const SAMPLE_SCENARIOS = [
     badge: "rejected",
     task: "Convert 10 kg to meters.",
   },
+  {
+    id: "rag",
+    label: "Hybrid RAG + Citations",
+    badge: "grounded",
+    task: "Search engineering docs for ASME Y14.5 GD&T tolerance and approval idempotency.",
+  },
 ] as const;
 
 export const OFFLINE_TOOL_VERSIONS: Record<string, string> = {
@@ -166,6 +172,82 @@ export class OfflineAgentSimulator {
           },
         ],
         record: { ...baseRecord, duration_ms: 3.1 },
+      };
+    }
+
+    if (
+      lower.includes("search") ||
+      lower.includes("doc") ||
+      lower.includes("rag") ||
+      lower.includes("gd&t") ||
+      lower.includes("asme") ||
+      lower.includes("idempotency")
+    ) {
+      return {
+        status: "completed",
+        answer:
+          "Grounded answer [ag-02][gdt-01][gdt-02]: Side-effecting tools marked requires_approval=True halt with awaiting_approval and bind POST /v1/agent/approvals to a canonical-JSON SHA-256 fingerprint accepted once [ag-02]. Under ASME Y14.5, a datum reference frame (A|B|C) constrains six degrees of freedom [gdt-01], and applying MMC (M) grants bonus positional tolerance equal to size departure from Maximum Material Condition [gdt-02].",
+        model_calls: 2,
+        usage: { prompt_tokens: 468, completion_tokens: 94, total_tokens: 562 },
+        pending_call: null,
+        steps: [
+          {
+            index: 1,
+            tool: "search_engineering_docs",
+            arguments: {
+              query: "ASME Y14.5 GD&T tolerance approval idempotency",
+              top_k: 3,
+            },
+            outcome: "ok",
+            result: {
+              status: "ok",
+              mode: "hybrid_rrf",
+              query: "ASME Y14.5 GD&T tolerance approval idempotency",
+              max_bm25: 5.7467,
+              max_tfidf: 0.3634,
+              citation_grounding: {
+                cited_doc_ids: ["ag-02", "gdt-01", "gdt-02"],
+                grounded_claims: 3,
+                ungrounded_claims: 0,
+              },
+              hits: [
+                {
+                  doc_id: "ag-02",
+                  domain: "agent_safety",
+                  section: "Human Approval Boundary and Idempotency",
+                  score: 0.03279,
+                  bm25: 5.7467,
+                  tfidf_cosine: 0.3634,
+                  snippet:
+                    "Side-effecting tools marked requires_approval=True halt the loop with status awaiting_approval; POST /v1/agent/approvals computes a canonical-JSON SHA-256 fingerprint and accepts each intent once.",
+                },
+                {
+                  doc_id: "gdt-01",
+                  domain: "drafting_gdt",
+                  section: "ASME Y14.5 Datum Reference Frame",
+                  score: 0.03151,
+                  bm25: 5.664,
+                  tfidf_cosine: 0.095,
+                  snippet:
+                    "A feature control frame establishes primary, secondary, and tertiary datum precedence (A|B|C) constraining six degrees of freedom (3 translations, 3 rotations) during inspection setup.",
+                },
+                {
+                  doc_id: "gdt-02",
+                  domain: "drafting_gdt",
+                  section: "Maximum Material Condition Bonus Tolerance",
+                  score: 0.0315,
+                  bm25: 2.3642,
+                  tfidf_cosine: 0.1168,
+                  snippet:
+                    "Applying the MMC modifier (M) to a feature of size allows bonus positional tolerance equal to the departure of actual produced size from Maximum Material Condition, checked via functional gage.",
+                },
+              ],
+            },
+            error: null,
+            duration_ms: 1.8,
+          },
+        ],
+        record: { ...baseRecord, duration_ms: 3.9 },
       };
     }
 

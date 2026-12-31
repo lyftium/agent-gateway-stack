@@ -186,6 +186,12 @@ textarea:focus {
   border-color: var(--cobalt-bright);
 }
 
+.chip.active {
+  border-color: var(--cobalt);
+  background: rgba(96, 245, 255, 0.12);
+  color: var(--cobalt);
+}
+
 .composer textarea {
   width: 100%;
   min-height: 74px;
@@ -309,11 +315,19 @@ pre {
   margin-bottom: 10px;
 }
 
+.audit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
 .audit-row {
   display: grid;
   grid-template-columns: 36px 1fr auto;
   gap: 8px;
-  padding: 7px 0;
+  padding: 7px 6px;
   border-top: 1px solid var(--border);
   font-family: var(--mono);
   font-size: 11px;
@@ -321,6 +335,12 @@ pre {
 
 .audit-row:first-child {
   border-top: 0;
+}
+
+.audit-row.tampered {
+  border-left: 3px solid var(--crimson);
+  background: rgba(239, 68, 68, 0.12);
+  border-radius: 4px;
 }
 
 .muted {

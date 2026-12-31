@@ -78,4 +78,20 @@ describe("OfflineAgentSimulator approval workflow", () => {
     expect(second.body.status).toBe("duplicate");
     expect(second.body.idempotency_key).toBe(first.body.idempotency_key);
   });
+
+  it("returns grounded hybrid RRF citations for the RAG scenario", async () => {
+    const sim = new OfflineAgentSimulator();
+    const run = await sim.run(
+      "Search engineering docs for ASME Y14.5 GD&T tolerance and approval idempotency.",
+    );
+    expect(run.status).toBe("completed");
+    expect(run.pending_call).toBeNull();
+    expect(run.steps[0]?.tool).toBe("search_engineering_docs");
+    const result = run.steps[0]?.result as {
+      mode: string;
+      hits: Array<{ doc_id: string }>;
+    };
+    expect(result.mode).toBe("hybrid_rrf");
+    expect(result.hits.map((h) => h.doc_id)).toEqual(["ag-02", "gdt-01", "gdt-02"]);
+  });
 });
